@@ -4,12 +4,14 @@ import {
   lotPatchSchema,
   productCreateSchema,
   productPatchSchema,
+  settingsPatchSchema,
 } from '@doeshka/core';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { readSettings, type Orm } from '../db/index';
 import { ServiceError } from '../services/errors';
 import { closeLot, createLot, listLots, openLot, restoreLot, updateLot } from '../services/lots';
+import { updateSettings } from '../services/settings';
 import { createProduct, deleteProduct, listProducts, suggest, toProduct, updateProduct } from '../services/products';
 
 const idSchema = z.object({ id: z.coerce.number().int().positive() });
@@ -26,6 +28,7 @@ const idOf = (request: FastifyRequest): number => parse(idSchema, request.params
 /** Регистрируется внутри `/api`, после проверки доступа. */
 export function registerRoutes(api: FastifyInstance, orm: Orm, now: () => Date): void {
   api.get('/settings', () => readSettings(orm));
+  api.patch('/settings', (request) => updateSettings(orm, parse(settingsPatchSchema, request.body)));
 
   api.get('/products', () => ({ items: listProducts(orm) }));
   api.get('/products/suggest', (request) => suggest(orm, parse(suggestQuerySchema, request.query).q));

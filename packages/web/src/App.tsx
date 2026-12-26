@@ -3,7 +3,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { api, errorText } from './api';
 import { LotForm } from './screens/LotForm';
 import { ProductForm } from './screens/ProductForm';
-import { Products } from './screens/Products';
+import { SettingsScreen } from './screens/Settings';
+import { SettingsForm } from './screens/SettingsForm';
 import { Stock } from './screens/Stock';
 import { webApp } from './telegram';
 import type { Notice, Screen } from './types';
@@ -21,12 +22,12 @@ export function App() {
 
 function Session() {
   const settings = useResource(api.settings);
-  if (settings.data) return <Main settings={settings.data} />;
+  if (settings.data) return <Main settings={settings.data} onSettingsSaved={settings.reload} />;
   if (settings.error) return <LoadError error={settings.error} onRetry={settings.reload} />;
   return <Loading />;
 }
 
-function Main({ settings }: { settings: Settings }) {
+function Main({ settings, onSettingsSaved }: { settings: Settings; onSettingsSaved: () => Promise<void> }) {
   const [screen, setScreen] = useState<Screen>({ name: 'stock' });
   const scrollTops = useRef<Partial<Record<Screen['name'], number>>>({});
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -45,7 +46,7 @@ function Main({ settings }: { settings: Settings }) {
     setScreen(next);
   };
   useLayoutEffect(() => {
-    const isList = screen.name === 'stock' || screen.name === 'products';
+    const isList = screen.name === 'stock' || screen.name === 'settings';
     window.scrollTo(0, isList ? (scrollTops.current[screen.name] ?? 0) : 0);
   }, [screen]);
 
@@ -63,9 +64,9 @@ function Main({ settings }: { settings: Settings }) {
     go({ name: 'stock' });
     void lots.reload();
   };
-  const toProducts = () => go({ name: 'products' });
+  const toSettings = () => go({ name: 'settings' });
 
-  const isForm = screen.name === 'lot' || screen.name === 'product';
+  const isForm = screen.name !== 'stock' && screen.name !== 'settings';
   return (
     <>
       <main className={isForm ? 'page' : 'page with-tabs'}>
@@ -73,8 +74,17 @@ function Main({ settings }: { settings: Settings }) {
           <Stock lots={lots} notify={notify} onAdd={() => go({ name: 'lot' })} onEdit={(lot) => go({ name: 'lot', lot })} />
         )}
         {screen.name === 'lot' && <LotForm lot={screen.lot} settings={settings} notify={notify} onClose={toStock} />}
-        {screen.name === 'products' && <Products onEdit={(product) => go({ name: 'product', product })} />}
-        {screen.name === 'product' && <ProductForm product={screen.product} settings={settings} notify={notify} onClose={toProducts} />}
+        {screen.name === 'settings' && (
+          <SettingsScreen
+            settings={settings}
+            onEditSettings={() => go({ name: 'settingsForm' })}
+            onEditProduct={(product) => go({ name: 'product', product })}
+          />
+        )}
+        {screen.name === 'settingsForm' && (
+          <SettingsForm settings={settings} notify={notify} onSaved={onSettingsSaved} onClose={toSettings} />
+        )}
+        {screen.name === 'product' && <ProductForm product={screen.product} settings={settings} notify={notify} onClose={toSettings} />}
       </main>
 
       {notice && (
@@ -96,7 +106,7 @@ function Main({ settings }: { settings: Settings }) {
             </svg>
             Запасы
           </button>
-          <button type="button" aria-current={screen.name === 'products' ? 'page' : undefined} onClick={toProducts}>
+          <button type="button" aria-current={screen.name === 'settings' ? 'page' : undefined} onClick={toSettings}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5v5M8 14.5v5" />
             </svg>

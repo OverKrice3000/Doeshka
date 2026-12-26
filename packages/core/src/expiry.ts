@@ -3,6 +3,12 @@ import type { Settings } from './settings';
 
 export const EXPIRY_STATES = ['expired', 'today', 'soon', 'ok'] as const;
 export type ExpiryState = (typeof EXPIRY_STATES)[number];
+export const EXPIRY_STATE_LABELS: Record<ExpiryState, string> = {
+  expired: 'Срок вышел',
+  today: 'Съесть сегодня',
+  soon: 'Скоро',
+  ok: 'В порядке',
+};
 
 const SOON_DAYS = 3;
 

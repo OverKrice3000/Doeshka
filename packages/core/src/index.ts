@@ -1,5 +1,6 @@
 export * from './api';
 export * from './dates';
+export * from './digest';
 export * from './expiry';
 export * from './lots';
 export * from './products';

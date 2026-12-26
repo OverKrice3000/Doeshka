@@ -1,10 +1,10 @@
 import {
+  EXPIRY_STATE_LABELS,
   EXPIRY_STATES,
   formatDate,
   formatDays,
   PLACE_LABELS,
   UNIT_LABELS,
-  type ExpiryState,
   type IsoDate,
   type Lot,
   type LotClose,
@@ -17,13 +17,6 @@ import { numberText } from '../ui/Field';
 import { LoadError, Loading, Message } from '../ui/Message';
 import { Sheet } from '../ui/Sheet';
 import type { Resource } from '../useResource';
-
-const GROUP_TITLES: Record<ExpiryState, string> = {
-  expired: 'Срок вышел',
-  today: 'Съесть сегодня',
-  soon: 'Скоро',
-  ok: 'В порядке',
-};
 
 interface StockProps {
   lots: Resource<LotList>;
@@ -84,7 +77,7 @@ export function Stock({ lots, notify, onAdd, onEdit }: StockProps) {
         return (
           <section key={state} className={`group ${state}`}>
             <h2>
-              {GROUP_TITLES[state]} <span>{group.length}</span>
+              {EXPIRY_STATE_LABELS[state]} <span>{group.length}</span>
             </h2>
             <ul className="list">
               {group.map((lot) => (

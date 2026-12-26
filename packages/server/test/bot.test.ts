@@ -1,21 +1,12 @@
 import { HttpError } from 'grammy';
 import type { Update } from 'grammy/types';
 import { describe, expect, it } from 'vitest';
-import { createBot, setMenuButton } from '../src/bot/bot';
-import { describeBotError } from '../src/bot/runner';
-import { TOKEN } from './helpers';
-
-const APP_URL = 'https://example.test/doeshka/';
+import { setupMenu } from '../src/bot/bot';
+import { describeBotError } from '../src/bot/errors';
+import { APP_URL, setupBot, TOKEN } from './helpers';
 
 async function send(userId: number, update: 'start' | 'callback') {
-  const bot = createBot({ token: TOKEN, allowedUserIds: new Set([42]), appUrl: APP_URL });
-  bot.botInfo = { id: 1, is_bot: true, first_name: 'Доешка', username: 'doeshka_bot' } as typeof bot.botInfo;
-  const calls: { method: string; payload: unknown }[] = [];
-  bot.api.config.use((_prev, method, payload) => {
-    calls.push({ method, payload });
-    return Promise.resolve({ ok: true, result: true } as never);
-  });
-
+  const { bot, calls } = setupBot();
   const from = { id: userId, is_bot: false, first_name: 'Тест' };
   const updates = {
     start: {
@@ -55,16 +46,15 @@ describe('бот', () => {
     ]);
   });
 
-  it('ставит кнопку меню с адресом Mini App', async () => {
-    const bot = createBot({ token: TOKEN, allowedUserIds: new Set([42]), appUrl: APP_URL });
-    const calls: unknown[] = [];
-    bot.api.config.use((_prev, method, payload) => {
-      calls.push([method, payload]);
-      return Promise.resolve({ ok: true, result: true } as never);
-    });
-    await setMenuButton(bot, APP_URL);
-    expect(calls).toEqual([
-      ['setChatMenuButton', { menu_button: { type: 'web_app', text: 'Доешка', web_app: { url: APP_URL } } }],
+  it('ставит кнопку меню с адресом Mini App и список команд', async () => {
+    const { bot, calls } = setupBot();
+    await setupMenu(bot, APP_URL);
+    expect(calls).toMatchObject([
+      {
+        method: 'setChatMenuButton',
+        payload: { menu_button: { type: 'web_app', text: 'Доешка', web_app: { url: APP_URL } } },
+      },
+      { method: 'setMyCommands', payload: { commands: [{ command: 'today' }, { command: 'start' }] } },
     ]);
   });
 

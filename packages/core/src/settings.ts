@@ -9,19 +9,34 @@ function isTimeZone(value: string): boolean {
   }
 }
 
-export const settingsSchema = z
-  .object({
-    timezone: z.string().refine(isTimeZone, 'Неизвестный часовой пояс'),
-    digestTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Время в формате ЧЧ:ММ'),
-    bufferPercent: z.number().int().min(0).max(100),
-    bufferMinDays: z.number().int().min(0),
-    bufferMaxDays: z.number().int().min(0),
-  })
+const bufferDaysSchema = z
+  .number('Введите число дней')
+  .int('Нужно целое число')
+  .min(0, 'Не меньше 0')
+  .max(365, 'Не больше 365');
+
+const settingsFields = z.object({
+  timezone: z.string().refine(isTimeZone, 'Неизвестный часовой пояс'),
+  digestTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Время в формате ЧЧ:ММ'),
+  bufferPercent: z
+    .number('Введите процент')
+    .int('Нужно целое число')
+    .min(0, 'Не меньше 0')
+    .max(100, 'Не больше 100'),
+  bufferMinDays: bufferDaysSchema,
+  bufferMaxDays: bufferDaysSchema,
+});
+
+export const settingsSchema = settingsFields
   .refine((s) => s.bufferMinDays <= s.bufferMaxDays, {
     message: 'Минимальный запас больше максимального',
     path: ['bufferMinDays'],
   });
 export type Settings = z.infer<typeof settingsSchema>;
+
+/** Границы запаса сервер сверяет между собой: в PATCH может прийти только одна из них. */
+export const settingsPatchSchema = settingsFields.partial();
+export type SettingsPatch = z.infer<typeof settingsPatchSchema>;
 
 export const DEFAULT_SETTINGS: Settings = {
   timezone: 'Asia/Yerevan',

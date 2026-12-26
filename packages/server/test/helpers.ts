@@ -3,10 +3,12 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { onTestFinished } from 'vitest';
+import { createBot } from '../src/bot/bot';
 import { openDatabase } from '../src/db/index';
 import { createServer } from '../src/http/server';
 
 export const TOKEN = '1:test-token';
+export const APP_URL = 'https://example.test/doeshka/';
 export const NOW = new Date('2026-12-26T12:00:00Z');
 export const MIGRATIONS_DIR = resolve(import.meta.dirname, '../drizzle');
 
@@ -71,4 +73,36 @@ export async function setup({ botHealthy = true } = {}) {
     return { status: response.statusCode, body: (response.body ? response.json() : null) as T };
   }
   return { db, clock, get, call };
+}
+
+export interface BotCall {
+  method: string;
+  payload: Record<string, unknown>;
+}
+
+/** Бот с поддельным Telegram. Ответ на следующие запросы можно подменить через respond.next. */
+export function setupBot() {
+  const db = openDatabase(join(tempDir(), 'data'), MIGRATIONS_DIR);
+  onTestFinished(() => {
+    db.close();
+  });
+  const clock = { now: NOW };
+  const bot = createBot({
+    token: TOKEN,
+    allowedUserIds: new Set([42, 43]),
+    appUrl: APP_URL,
+    orm: db.orm,
+    now: () => clock.now,
+  });
+  bot.botInfo = { id: 1, is_bot: true, first_name: 'Доешка', username: 'doeshka_bot' } as typeof bot.botInfo;
+  const calls: BotCall[] = [];
+  const respond: { next: ((call: BotCall) => object | undefined) | null } = { next: null };
+  let messageId = 100;
+  bot.api.config.use((_prev, method, payload) => {
+    const call = { method, payload: payload as Record<string, unknown> };
+    calls.push(call);
+    const result = method === 'sendMessage' ? { message_id: ++messageId } : true;
+    return Promise.resolve((respond.next?.(call) ?? { ok: true, result }) as never);
+  });
+  return { db, clock, bot, calls, respond };
 }

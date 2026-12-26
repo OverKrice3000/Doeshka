@@ -1,6 +1,6 @@
-import { CATEGORIES, LOT_STATUSES, PLACES, UNITS } from '@doeshka/core';
+import { CATEGORIES, LOT_STATUSES, PLACES, UNITS, type NotificationKind } from '@doeshka/core';
 import { sql } from 'drizzle-orm';
-import { check, index, integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { check, index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 /** Одна строка с id = 1. */
 export const settings = sqliteTable(
@@ -52,4 +52,45 @@ export const lots = sqliteTable(
     snoozedUntil: text('snoozed_until'),
   },
   (table) => [index('lots_status_idx').on(table.status), index('lots_product_id_idx').on(table.productId)],
+);
+
+/** О чём пользователю уже напоминали. Запись появляется только после успешной отправки. */
+export const notifications = sqliteTable(
+  'notifications',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    userId: integer('user_id').notNull(),
+    lotId: integer('lot_id')
+      .notNull()
+      .references(() => lots.id, { onDelete: 'cascade' }),
+    kind: text('kind').$type<NotificationKind>().notNull(),
+    sentAt: text('sent_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('notifications_user_lot_kind_unique').on(table.userId, table.lotId, table.kind),
+    index('notifications_lot_id_idx').on(table.lotId),
+  ],
+);
+
+/** Отправленные сводки: по ним сообщение перерисовывается после нажатия, а планировщик не шлёт вторую за день. */
+export const digests = sqliteTable(
+  'digests',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    userId: integer('user_id').notNull(),
+    /** Календарный день пользователя. */
+    date: text('date').notNull(),
+    /** Ежедневная или по команде /today. */
+    isDaily: integer('is_daily', { mode: 'boolean' }).notNull(),
+    /** Пусто, если в этот день сообщать было не о чем или Telegram отказал в отправке. */
+    messageId: integer('message_id'),
+    lotIds: text('lot_ids', { mode: 'json' }).$type<number[]>().notNull(),
+    sentAt: text('sent_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('digests_user_message_unique').on(table.userId, table.messageId),
+    uniqueIndex('digests_user_daily_unique')
+      .on(table.userId, table.date)
+      .where(sql`${table.isDaily} = 1`),
+  ],
 );

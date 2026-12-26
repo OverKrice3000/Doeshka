@@ -36,3 +36,7 @@ export function todayIn(timeZone: string, now: Date): IsoDate {
   const get = (type: string) => parts.find((part) => part.type === type)?.value ?? '';
   return `${get('year')}-${get('month')}-${get('day')}`;
 }
+
+/** Местное время `ЧЧ:ММ`. Такие строки сравниваются как время. */
+export const timeIn = (timeZone: string, now: Date): string =>
+  new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now);

@@ -1,4 +1,4 @@
-import type { ApiError, Lot, LotCreate, LotList, Product, ProductSuggest } from '@doeshka/core';
+import type { ApiError, Lot, LotCreate, LotList, Product, ProductSuggest, Settings } from '@doeshka/core';
 import { describe, expect, it } from 'vitest';
 import { setup } from './helpers';
 
@@ -182,5 +182,29 @@ describe('справочник', () => {
     const { get } = await setup();
     expect((await get('/api/products')).statusCode).toBe(401);
     expect((await get('/api/lots')).statusCode).toBe(401);
+  });
+});
+
+describe('настройки', () => {
+  it('меняются частично и сразу влияют на сроки', async () => {
+    const api = await setup();
+    const milk = await addMilk(api);
+    const { status, body } = await api.call<Settings>('PATCH', '/settings', { digestTime: '08:30', bufferMinDays: 3 });
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ digestTime: '08:30', bufferMinDays: 3, timezone: 'Asia/Yerevan' });
+    expect((await api.call<Settings>('GET', '/settings')).body).toEqual(body);
+    const { items } = (await api.call<LotList>('GET', '/lots')).body;
+    expect(items.find((lot) => lot.id === milk.id)?.useBy).toBe('2027-01-02');
+  });
+
+  it.each([
+    [{ digestTime: '25:00' }, 'Время в формате ЧЧ:ММ'],
+    [{ timezone: 'Mars/Base' }, 'Неизвестный часовой пояс'],
+    [{ bufferMinDays: 20 }, 'Минимальный запас больше максимального'],
+  ])('%j отклоняются', async (patch, message) => {
+    const api = await setup();
+    const { status, body } = await api.call<ApiError>('PATCH', '/settings', patch);
+    expect(status).toBe(400);
+    expect(body.error.message).toBe(message);
   });
 });

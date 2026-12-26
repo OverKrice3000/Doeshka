@@ -43,6 +43,8 @@ export const lotSchema = z.object({
   ...lotFields,
   openedOn: isoDateSchema.nullable(),
   status: z.enum(LOT_STATUSES),
+  /** До этой даты продукта нет в сводках бота. */
+  snoozedUntil: isoDateSchema.nullable(),
   product: productSchema,
   useBy: isoDateSchema,
   hardExpiry: isoDateSchema,

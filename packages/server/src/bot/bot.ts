@@ -1,10 +1,14 @@
 import { Bot, InlineKeyboard } from 'grammy';
+import type { Orm } from '../db/index';
+import { registerDigest } from './digest';
 
 export interface BotDeps {
   token: string;
   allowedUserIds: ReadonlySet<number>;
   appUrl: string;
+  orm: Orm;
   apiRoot?: string;
+  now?: () => Date;
 }
 
 export function createBot(deps: BotDeps): Bot {
@@ -27,12 +31,18 @@ export function createBot(deps: BotDeps): Bot {
     ),
   );
 
+  registerDigest(bot, deps.orm, deps.now ?? (() => new Date()));
+
   return bot;
 }
 
-/** Кнопка меню слева от поля ввода. Telegram хранит её у себя, повторная установка безвредна. */
-export async function setMenuButton(bot: Bot, appUrl: string): Promise<void> {
+/** Кнопка меню слева от поля ввода и список команд. Telegram хранит их у себя, повторная установка безвредна. */
+export async function setupMenu(bot: Bot, appUrl: string): Promise<void> {
   await bot.api.setChatMenuButton({
     menu_button: { type: 'web_app', text: 'Доешка', web_app: { url: appUrl } },
   });
+  await bot.api.setMyCommands([
+    { command: 'today', description: 'Что пора съесть' },
+    { command: 'start', description: 'Открыть Доешку' },
+  ]);
 }

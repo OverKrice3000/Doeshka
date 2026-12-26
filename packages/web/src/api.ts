@@ -12,6 +12,7 @@ import {
   type LotPatch,
   type ProductCreate,
   type ProductPatch,
+  type SettingsPatch,
 } from '@doeshka/core';
 import { z } from 'zod';
 import { webApp } from './telegram';
@@ -58,6 +59,7 @@ async function request<T>(method: Method, path: string, schema: z.ZodType<T>, pa
 
 export const api = {
   settings: () => request('GET', 'settings', settingsSchema),
+  updateSettings: (patch: SettingsPatch) => request('PATCH', 'settings', settingsSchema, patch),
 
   products: () => request('GET', 'products', productListSchema),
   suggest: (query: string) => request('GET', `products/suggest?q=${encodeURIComponent(query)}`, productSuggestSchema),

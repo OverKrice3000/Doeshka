@@ -544,6 +544,15 @@ input[aria-invalid='true'] {
   translate: 20px;
 }
 
+.card-note {
+  color: var(--hint);
+  font-size: 14px;
+}
+
+.example {
+  display: block;
+}
+
 /* Подсказки */
 
 .suggest-list {

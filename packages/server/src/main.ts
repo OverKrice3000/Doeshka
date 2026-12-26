@@ -1,5 +1,7 @@
-import { createBot, setMenuButton } from './bot/bot';
+import { createBot, setupMenu } from './bot/bot';
+import { createDailySender } from './bot/digest';
 import { runBot, type BotRunner } from './bot/runner';
+import { startScheduler } from './bot/scheduler';
 import { loadConfig, type Config } from './config';
 import { openDatabase } from './db/index';
 import { createServer } from './http/server';
@@ -18,6 +20,7 @@ function readConfig(): Config {
 const config = readConfig();
 const db = openDatabase(config.DATA_DIR, config.MIGRATIONS_DIR);
 let runner: BotRunner | null = null;
+let scheduler: ReturnType<typeof startScheduler> | null = null;
 
 const server = await createServer({
   db,
@@ -34,7 +37,7 @@ async function shutdown(signal: string): Promise<void> {
   stopping = true;
   server.log.info({ signal }, 'Останавливаюсь');
   setTimeout(() => process.exit(1), SHUTDOWN_TIMEOUT_MS).unref();
-  await runner?.stop();
+  await Promise.all([runner?.stop(), scheduler?.stop()]);
   await server.close();
   db.close();
   process.exit(0);
@@ -49,7 +52,9 @@ if (!stopping) {
     token: config.BOT_TOKEN,
     allowedUserIds: config.ALLOWED_USER_IDS,
     appUrl: config.APP_URL,
+    orm: db.orm,
     apiRoot: config.TELEGRAM_API_ROOT,
   });
-  runner = runBot(bot, server.log, () => setMenuButton(bot, config.APP_URL));
+  runner = runBot(bot, server.log, () => setupMenu(bot, config.APP_URL));
+  scheduler = startScheduler(createDailySender(bot, db.orm, config.ALLOWED_USER_IDS, server.log));
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, addMonths, diffDays, isoDateSchema, todayIn } from './dates';
+import { addDays, addMonths, diffDays, isoDateSchema, timeIn, todayIn } from './dates';
 
 describe('даты', () => {
   it('складываются через границы месяца, года и високосный день', () => {
@@ -16,6 +16,11 @@ describe('даты', () => {
   it('разница не зависит от перевода часов', () => {
     expect(diffDays('2026-03-28', '2026-03-30')).toBe(2);
     expect(diffDays('2027-01-01', '2026-12-31')).toBe(-1);
+  });
+
+  it('местное время после полуночи начинается с 00', () => {
+    expect(timeIn('Asia/Yerevan', new Date('2026-12-26T06:05:00Z'))).toBe('10:05');
+    expect(timeIn('Asia/Yerevan', new Date('2026-12-26T20:07:00Z'))).toBe('00:07');
   });
 
   it('«сегодня» считается в заданном часовом поясе', () => {
