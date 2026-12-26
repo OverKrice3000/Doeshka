@@ -2,7 +2,7 @@
 
 Команды выполняет владелец. Деплой потом запускается кнопкой в GitHub и ничего из описанного здесь не меняет.
 
-Исходные условия: Ubuntu на x86_64, Docker с Compose v2, nginx на хосте, сайт `https://personal-blog.ru` с сертификатом certbot. Новая DNS-запись и новый сертификат не нужны.
+Исходные условия: Ubuntu на x86_64, Docker с Compose v2, nginx на хосте, сайт `https://example.com` с сертификатом certbot. Новая DNS-запись и новый сертификат не нужны.
 
 В командах ниже `3010` — пример порта. Выберите свободный и подставьте его везде.
 
@@ -180,10 +180,10 @@ docker info --format '{{json .SecurityOptions}}'
 
 ## 4. nginx
 
-Найдите файл с блоком `server` для `personal-blog.ru` и порта 443:
+Найдите файл с блоком `server` для `example.com` и порта 443:
 
 ```bash
-sudo grep -rln 'personal-blog.ru' /etc/nginx/
+sudo grep -rln 'example.com' /etc/nginx/
 ```
 
 Сделайте копию файла **вне** `/etc/nginx/sites-enabled`, иначе nginx прочитает и её. Внутрь блока `server` с `listen 443` добавьте:
@@ -224,7 +224,7 @@ sudo nginx -T 2>/dev/null | grep -iE 'x-frame-options|frame-ancestors'
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
-До первого деплоя `https://personal-blog.ru/doeshka/` отвечает `502`, это нормально. Остальные страницы сайта должны работать как раньше.
+До первого деплоя `https://example.com/doeshka/` отвечает `502`, это нормально. Остальные страницы сайта должны работать как раньше.
 
 ## 5. Бот
 
@@ -247,7 +247,7 @@ sudo nginx -t && sudo systemctl reload nginx
 | `SSH_KNOWN_HOSTS` | Отпечаток сервера, см. ниже |
 | `BOT_TOKEN` | Токен из BotFather |
 | `ALLOWED_USER_IDS` | Telegram ID через запятую, без пробелов |
-| `APP_URL` | `https://personal-blog.ru/doeshka/`, со слэшем в конце |
+| `APP_URL` | `https://example.com/doeshka/`, со слэшем в конце |
 | `APP_PORT` | Порт из шага 1 |
 | `DEPLOY_PATH` | `/opt/doeshka` |
 
