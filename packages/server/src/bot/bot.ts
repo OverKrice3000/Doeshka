@@ -29,3 +29,10 @@ export function createBot(deps: BotDeps): Bot {
 
   return bot;
 }
+
+/** Кнопка меню слева от поля ввода. Telegram хранит её у себя, повторная установка безвредна. */
+export async function setMenuButton(bot: Bot, appUrl: string): Promise<void> {
+  await bot.api.setChatMenuButton({
+    menu_button: { type: 'web_app', text: 'Доешка', web_app: { url: appUrl } },
+  });
+}

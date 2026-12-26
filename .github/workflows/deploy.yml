@@ -115,18 +115,22 @@ jobs:
       - name: Вход в GHCR на сервере
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
         run: |
+          # Вход хранится в incoming/.docker, а не в ~/.docker: пользователь на сервере общий с другими проектами.
           printf '%s' "$GITHUB_TOKEN" |
-            ssh production "docker login ghcr.io --username '$GITHUB_ACTOR' --password-stdin"
+            ssh production "bash '$DEPLOY_PATH/incoming/deploy.sh' --login ghcr.io '$GITHUB_ACTOR'"
 
       - name: Обновление
         env:
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
         run: ssh production "bash '$DEPLOY_PATH/incoming/deploy.sh' '$GITHUB_SHA'"
 
-      - name: Выход из GHCR на сервере
+      - name: Удаление временных файлов и входа в GHCR на сервере
         if: always()
-        run: ssh production "docker logout ghcr.io" || true
+        env:
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+        run: ssh production "rm -rf '$DEPLOY_PATH/incoming'" || true
 
       - name: Проверка снаружи
         env:

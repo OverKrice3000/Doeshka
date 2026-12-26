@@ -1,4 +1,4 @@
-import { createBot } from './bot/bot';
+import { createBot, setMenuButton } from './bot/bot';
 import { runBot, type BotRunner } from './bot/runner';
 import { loadConfig, type Config } from './config';
 import { openDatabase } from './db/index';
@@ -45,13 +45,11 @@ process.on('SIGINT', (signal) => void shutdown(signal));
 await server.listen({ host: config.HOST, port: config.PORT });
 // Сигнал мог прийти, пока сервер запускался.
 if (!stopping) {
-  runner = runBot(
-    createBot({
-      token: config.BOT_TOKEN,
-      allowedUserIds: config.ALLOWED_USER_IDS,
-      appUrl: config.APP_URL,
-      apiRoot: config.TELEGRAM_API_ROOT,
-    }),
-    server.log,
-  );
+  const bot = createBot({
+    token: config.BOT_TOKEN,
+    allowedUserIds: config.ALLOWED_USER_IDS,
+    appUrl: config.APP_URL,
+    apiRoot: config.TELEGRAM_API_ROOT,
+  });
+  runner = runBot(bot, server.log, () => setMenuButton(bot, config.APP_URL));
 }

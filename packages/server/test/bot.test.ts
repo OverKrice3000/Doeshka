@@ -1,7 +1,7 @@
 import { HttpError } from 'grammy';
 import type { Update } from 'grammy/types';
 import { describe, expect, it } from 'vitest';
-import { createBot } from '../src/bot/bot';
+import { createBot, setMenuButton } from '../src/bot/bot';
 import { describeBotError } from '../src/bot/runner';
 import { TOKEN } from './helpers';
 
@@ -52,6 +52,19 @@ describe('бот', () => {
   it('постороннему отказывает и при нажатии кнопки', async () => {
     expect(await send(7, 'callback')).toMatchObject([
       { method: 'answerCallbackQuery', payload: { text: 'Нет доступа' } },
+    ]);
+  });
+
+  it('ставит кнопку меню с адресом Mini App', async () => {
+    const bot = createBot({ token: TOKEN, allowedUserIds: new Set([42]), appUrl: APP_URL });
+    const calls: unknown[] = [];
+    bot.api.config.use((_prev, method, payload) => {
+      calls.push([method, payload]);
+      return Promise.resolve({ ok: true, result: true } as never);
+    });
+    await setMenuButton(bot, APP_URL);
+    expect(calls).toEqual([
+      ['setChatMenuButton', { menu_button: { type: 'web_app', text: 'Доешка', web_app: { url: APP_URL } } }],
     ]);
   });
 

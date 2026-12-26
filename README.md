@@ -51,7 +51,7 @@ sudo docker image ls "$(sudo sed -n 's/^IMAGE_REPO=//p' /opt/doeshka/.env)"
 Впишите нужный тег в `IMAGE_TAG` в `/opt/doeshka/.env` и примените:
 
 ```bash
-sudo -u doeshka-deploy sh -c 'cd /opt/doeshka && docker compose up -d'
+sudo -u deploy sh -c 'cd /opt/doeshka && docker compose up -d'
 ```
 
 ### Восстановить базу из бэкапа
@@ -61,7 +61,7 @@ sudo -u doeshka-deploy sh -c 'cd /opt/doeshka && docker compose up -d'
 Откройте оболочку от имени пользователя деплоя, остальные команды выполняйте в ней:
 
 ```bash
-sudo -u doeshka-deploy bash
+sudo -u deploy bash
 ```
 
 ```bash

@@ -1,14 +1,29 @@
 #!/usr/bin/env bash
 # Обновляет приложение на сервере. Запускается workflow деплоя:
+#   bash "$DEPLOY_PATH/incoming/deploy.sh" --login <registry> <пользователь>   (токен в stdin)
 #   bash "$DEPLOY_PATH/incoming/deploy.sh" <тег образа>
 # Рядом должны лежать новые compose.yml и .env.
 # Трогает только проект doeshka и образы из IMAGE_REPO.
 set -euo pipefail
 
+INCOMING=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+
+# Свой каталог настроек Docker: вход других проектов в ~/.docker не меняется.
+if [[ ${1:-} == --login ]]; then
+  umask 077
+  mkdir -p "$INCOMING/.docker"
+  # Compose бывает установлен в домашний каталог, без ссылки Docker его не найдёт.
+  if [[ -d $HOME/.docker/cli-plugins ]]; then ln -sfn "$HOME/.docker/cli-plugins" "$INCOMING/.docker/cli-plugins"; fi
+  # Непустой auths отключает поиск системного хранилища паролей: вход остаётся только в этом файле.
+  printf '{"auths":{"%s":{}}}\n' "${2:?}" >"$INCOMING/.docker/config.json"
+  DOCKER_CONFIG="$INCOMING/.docker" docker login "${2:?}" --username "${3:?}" --password-stdin
+  exit
+fi
+if [[ -d $INCOMING/.docker ]]; then export DOCKER_CONFIG="$INCOMING/.docker"; fi
+
 NEW_TAG=${1:?Укажите тег образа}
 HEALTH_TIMEOUT=${HEALTH_TIMEOUT:-60}
 
-INCOMING=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 cd "$INCOMING/.."
 
 log() { echo "==> $*"; }
@@ -72,6 +87,8 @@ trap 'exit 130' INT TERM HUP
 [[ $NEW_TAG =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]*$ ]] || fail "неверный тег образа"
 [[ -f $INCOMING/compose.yml && -f $INCOMING/.env ]] || fail "в incoming нет compose.yml или .env"
 command -v curl >/dev/null || fail "не установлен curl"
+docker compose version >/dev/null 2>&1 ||
+  fail "пользователю $(id -un) недоступен плагин Docker Compose v2, см. шаг 1 в deploy/SERVER_SETUP.md"
 
 umask 077
 # Файлы .prev остаются, если прошлый запуск оборвался посреди обновления: рабочая версия в них.

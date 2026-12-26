@@ -19,7 +19,7 @@ export function describeBotError(error: unknown): Record<string, unknown> {
 }
 
 /** Держит long polling. После сбоя запускает его снова с растущей паузой, до минуты. */
-export function runBot(bot: Bot, log: FastifyBaseLogger): BotRunner {
+export function runBot(bot: Bot, log: FastifyBaseLogger, onReady: () => Promise<void>): BotRunner {
   const abort = new AbortController();
   let healthy = false;
 
@@ -36,6 +36,10 @@ export function runBot(bot: Bot, log: FastifyBaseLogger): BotRunner {
             healthy = true;
             delay = 2_000;
             log.info({ username: me.username }, 'Бот запущен');
+            // Без кнопки меню бот работает, поэтому сбой здесь его не останавливает.
+            onReady().catch((error: unknown) => {
+              log.warn({ bot: describeBotError(error) }, 'Не удалось настроить кнопку меню');
+            });
           },
         });
       } catch (error) {

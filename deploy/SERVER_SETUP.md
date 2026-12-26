@@ -6,7 +6,7 @@
 
 В командах ниже `3010` — пример порта. Выберите свободный и подставьте его везде.
 
-## 1. Порт
+## 1. Порт и программы
 
 Проверьте, что порт свободен: команда не должна ничего вывести.
 
@@ -16,45 +16,67 @@ sudo ss -ltnH 'sport = :3010'
 
 Ещё нужен `curl` (`curl --version`), им `deploy.sh` проверяет приложение.
 
-## 2. Пользователь, каталог и ключ
+Плагин Compose v2 должен быть доступен пользователю `deploy`. Команда должна вывести версию:
 
 ```bash
-sudo adduser --disabled-password --gecos "" doeshka-deploy
+sudo -u deploy -H docker compose version
 ```
+
+Если вместо версии ошибка, плагина нет или он установлен только для другого пользователя. Старая программа `docker-compose` через дефис не подходит. Узнайте, откуда установлен Docker:
 
 ```bash
-sudo usermod -aG docker doeshka-deploy
+dpkg -l | grep -E 'docker-ce |docker.io '
 ```
+
+Если `docker-ce`:
 
 ```bash
-sudo install -d -m 700 -o doeshka-deploy -g doeshka-deploy /opt/doeshka
+sudo apt-get update && sudo apt-get install docker-compose-plugin
 ```
 
-Группа `docker` фактически даёт права root. Поэтому ключ для этого пользователя должен быть отдельным и храниться только в секретах GitHub.
+Если `docker.io`:
 
-**На своём компьютере** создайте ключ без пароля:
+```bash
+sudo apt-get update && sudo apt-get install docker-compose-v2
+```
+
+## 2. Каталог и ключ
+
+Используется существующий пользователь `deploy`, общий для всех проектов. Проверьте, что он состоит в группе `docker`:
+
+```bash
+id deploy
+```
+
+Создайте каталог приложения:
+
+```bash
+sudo install -d -m 700 -o deploy -g "$(id -gn deploy)" /opt/doeshka
+```
+
+Группа `docker` фактически даёт права root, поэтому для Доешки нужен отдельный ключ: его можно отозвать, не задев другие проекты.
+
+**На своём компьютере** создайте ключ без пароля. `doeshka-deploy` в конце — просто подпись, чтобы узнать ключ в списке:
 
 ```bash
 ssh-keygen -t ed25519 -N "" -C doeshka-deploy -f ~/.ssh/doeshka_deploy
 ```
 
-**На сервере** добавьте открытую часть (содержимое `~/.ssh/doeshka_deploy.pub`), подставив её вместо `ssh-ed25519 AAAA…`:
+**На сервере** добавьте открытую часть (содержимое `~/.ssh/doeshka_deploy.pub`), подставив её вместо `ssh-ed25519 AAAA…`. Флаг `-a` обязателен: без него сотрутся ключи других проектов.
 
 ```bash
-sudo install -d -m 700 -o doeshka-deploy -g doeshka-deploy /home/doeshka-deploy/.ssh
+printf '\n%s\n' 'restrict ssh-ed25519 AAAA… doeshka-deploy' | sudo tee -a ~deploy/.ssh/authorized_keys
 ```
+
+Проверьте вход **со своего компьютера**, должно вывестись `deploy`:
 
 ```bash
-echo 'restrict ssh-ed25519 AAAA… doeshka-deploy' | sudo tee /home/doeshka-deploy/.ssh/authorized_keys
+ssh -i ~/.ssh/doeshka_deploy -o IdentitiesOnly=yes deploy@АДРЕС_СЕРВЕРА whoami
 ```
 
-```bash
-sudo chown doeshka-deploy:doeshka-deploy /home/doeshka-deploy/.ssh/authorized_keys && sudo chmod 600 /home/doeshka-deploy/.ssh/authorized_keys
-```
+`restrict` запрещает этому ключу проброс портов и терминал, для деплоя они не нужны. На другие ключи это не влияет.
 
-`restrict` запрещает проброс портов и терминал, для деплоя они не нужны.
-
-Если в `/etc/ssh/sshd_config` есть `AllowUsers` или `AllowGroups`, добавьте туда `doeshka-deploy`. Если файрвол пускает по SSH только с определённых адресов, GitHub Actions не подключится: адреса его серверов меняются.
+Если файрвол пускает по SSH только с определённых адресов, GitHub Actions не подключится: адреса его серверов меняются.
 
 ## 3. nginx
 
@@ -106,10 +128,9 @@ sudo nginx -t && sudo systemctl reload nginx
 
 ## 4. Бот
 
-В [@BotFather](https://t.me/BotFather):
+В [@BotFather](https://t.me/BotFather) отправьте `/newbot`, задайте имя и сохраните токен. Он понадобится только в секретах GitHub.
 
-1. `/newbot` — создайте бота и сохраните токен. Он понадобится только в секретах GitHub.
-2. `/mybots` → бот → **Bot Settings** → **Menu Button** → **Configure menu button**: адрес `https://personal-blog.ru/doeshka/`, название, например, «Доешка».
+Больше в BotFather ничего настраивать не нужно: кнопку меню «Доешка» бот ставит сам при запуске, адрес берёт из `APP_URL`.
 
 Для разработки создайте второго бота: с одним токеном может работать только один экземпляр.
 
@@ -121,7 +142,7 @@ sudo nginx -t && sudo systemctl reload nginx
 |---|---|
 | `SSH_HOST` | Адрес сервера |
 | `SSH_PORT` | Порт SSH, обычно `22` |
-| `SSH_USER` | `doeshka-deploy` |
+| `SSH_USER` | `deploy` |
 | `SSH_PRIVATE_KEY` | Содержимое `~/.ssh/doeshka_deploy` целиком, вместе со строками `BEGIN` и `END` |
 | `SSH_KNOWN_HOSTS` | Отпечаток сервера, см. ниже |
 | `BOT_TOKEN` | Токен из BotFather |
@@ -149,6 +170,6 @@ cat /etc/ssh/ssh_host_ed25519_key.pub
 **Actions** → **Деплой** → **Run workflow**. Затем проверьте:
 
 1. Workflow завершился успешно.
-2. `/start` в боте присылает кнопку, Mini App открывается и показывает «Запасов пока нет».
+2. `/start` в боте присылает кнопку, слева от поля ввода есть кнопка меню «Доешка», Mini App открывается и показывает «Запасов пока нет».
 3. С другого аккаунта Telegram бот отвечает отказом.
 4. Сайт и остальные приложения на нём работают.
