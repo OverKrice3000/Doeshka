@@ -1,32 +1,94 @@
-import { apiErrorSchema, settingsSchema, type ApiErrorCode, type Settings } from '@doeshka/core';
-import type { z } from 'zod';
+import {
+  apiErrorSchema,
+  lotListSchema,
+  lotSchema,
+  productListSchema,
+  productSchema,
+  productSuggestSchema,
+  settingsSchema,
+  type ApiErrorCode,
+  type LotClose,
+  type LotCreate,
+  type LotPatch,
+  type ProductCreate,
+  type ProductPatch,
+} from '@doeshka/core';
+import { z } from 'zod';
 import { webApp } from './telegram';
 
 const TIMEOUT_MS = 15_000;
 
 export class RequestError extends Error {
-  constructor(readonly code: ApiErrorCode | 'network') {
-    super(code);
+  constructor(
+    readonly code: ApiErrorCode | 'network',
+    message = '',
+  ) {
+    super(message);
   }
 }
 
-async function request<T>(path: string, schema: z.ZodType<T>): Promise<T> {
+type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+
+async function request<T>(method: Method, path: string, schema: z.ZodType<T>, payload?: object): Promise<T> {
   let response: Response;
   let body: unknown;
   try {
     // Адрес строится от страницы: приложение может лежать на любой подстранице.
     response = await fetch(new URL(`api/${path}`, document.baseURI), {
-      headers: { authorization: `tma ${webApp?.initData ?? ''}` },
+      method,
+      headers: {
+        authorization: `tma ${webApp?.initData ?? ''}`,
+        ...(payload && { 'content-type': 'application/json' }),
+      },
+      body: payload ? JSON.stringify(payload) : null,
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    body = await response.json();
+    body = response.status === 204 ? null : await response.json();
   } catch {
     throw new RequestError('network');
   }
-  if (!response.ok) throw new RequestError(apiErrorSchema.safeParse(body).data?.error.code ?? 'network');
+  if (!response.ok) {
+    const error = apiErrorSchema.safeParse(body).data?.error;
+    throw new RequestError(error?.code ?? 'network', error?.message);
+  }
   const parsed = schema.safeParse(body);
   if (!parsed.success) throw new RequestError('internal');
   return parsed.data;
 }
 
-export const getSettings = (): Promise<Settings> => request('settings', settingsSchema);
+export const api = {
+  settings: () => request('GET', 'settings', settingsSchema),
+
+  products: () => request('GET', 'products', productListSchema),
+  suggest: (query: string) => request('GET', `products/suggest?q=${encodeURIComponent(query)}`, productSuggestSchema),
+  createProduct: (product: ProductCreate) => request('POST', 'products', productSchema, product),
+  updateProduct: (id: number, patch: ProductPatch) => request('PATCH', `products/${id}`, productSchema, patch),
+  deleteProduct: (id: number) => request('DELETE', `products/${id}`, z.null()),
+
+  lots: () => request('GET', 'lots', lotListSchema),
+  createLot: (lot: LotCreate) => request('POST', 'lots', lotSchema, lot),
+  updateLot: (id: number, patch: LotPatch) => request('PATCH', `lots/${id}`, lotSchema, patch),
+  openLot: (id: number) => request('POST', `lots/${id}/open`, lotSchema),
+  closeLot: (id: number, status: LotClose['status']) => request('POST', `lots/${id}/close`, lotSchema, { status }),
+  restoreLot: (id: number) => request('POST', `lots/${id}/restore`, lotSchema),
+};
+
+/** Короткий текст для сообщения рядом с действием, которое не удалось. */
+export function errorText(error: unknown): string {
+  if (!(error instanceof RequestError)) return 'Что-то сломалось. Попробуйте ещё раз.';
+  switch (error.code) {
+    case 'network':
+      return 'Нет связи с сервером. Попробуйте ещё раз.';
+    case 'unauthorized':
+    case 'expired':
+      return 'Сеанс устарел. Закройте приложение и откройте его снова.';
+    case 'forbidden':
+      return 'Нет доступа.';
+    case 'bad_request':
+    case 'conflict':
+    case 'not_found':
+      return error.message || 'Не получилось сохранить.';
+    default:
+      return 'Сервер ответил с ошибкой. Попробуйте ещё раз.';
+  }
+}

@@ -6,6 +6,7 @@ export const apiErrorCodeSchema = z.enum([
   'expired', // подпись верна, но данные старше 24 часов
   'forbidden', // пользователя нет в белом списке
   'not_found',
+  'conflict', // название занято или продукт используется
   'bad_request',
   'internal',
 ]);

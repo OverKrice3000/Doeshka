@@ -10,12 +10,12 @@ import { MIGRATIONS_DIR, tempDir } from './helpers';
 it('повторный запуск не сбрасывает настройки', () => {
   const dir = tempDir();
   const first = openDatabase(dir, MIGRATIONS_DIR);
-  expect(readSettings(first)).toEqual(DEFAULT_SETTINGS);
+  expect(readSettings(first.orm)).toEqual(DEFAULT_SETTINGS);
   first.orm.update(settings).set({ digestTime: '08:30' }).run();
   first.close();
 
   const second = openDatabase(dir, MIGRATIONS_DIR);
-  expect(readSettings(second).digestTime).toBe('08:30');
+  expect(readSettings(second.orm).digestTime).toBe('08:30');
   second.close();
 });
 

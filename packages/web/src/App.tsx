@@ -1,91 +1,109 @@
-import { useEffect, useState } from 'react';
-import { getSettings, RequestError } from './api';
+import type { Settings } from '@doeshka/core';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { api, errorText } from './api';
+import { LotForm } from './screens/LotForm';
+import { ProductForm } from './screens/ProductForm';
+import { Products } from './screens/Products';
+import { Stock } from './screens/Stock';
 import { webApp } from './telegram';
+import type { Notice, Screen } from './types';
+import { LoadError, Loading, Message } from './ui/Message';
+import { useResource } from './useResource';
 
-type State = 'loading' | 'ready' | RequestError['code'];
+const NOTICE_MS = 6_000;
 
 export function App() {
   if (!webApp) {
     return <Message title="Откройте в Telegram" text="Доешка работает внутри Telegram: нажмите кнопку в чате с ботом." />;
   }
-  return <Session onClose={() => webApp?.close()} />;
+  return <Session />;
 }
 
-function Session({ onClose }: { onClose: () => void }) {
-  const [state, setState] = useState<State>('loading');
-  const [attempt, setAttempt] = useState(0);
+function Session() {
+  const settings = useResource(api.settings);
+  if (settings.data) return <Main settings={settings.data} />;
+  if (settings.error) return <LoadError error={settings.error} onRetry={settings.reload} />;
+  return <Loading />;
+}
 
+function Main({ settings }: { settings: Settings }) {
+  const [screen, setScreen] = useState<Screen>({ name: 'stock' });
+  const scrollTops = useRef<Partial<Record<Screen['name'], number>>>({});
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const lots = useResource(api.lots);
+
+  const notify = useCallback((next: Notice) => setNotice(next), []);
   useEffect(() => {
-    let current = true;
-    getSettings().then(
-      () => current && setState('ready'),
-      (error: unknown) => current && setState(error instanceof RequestError ? error.code : 'internal'),
-    );
-    return () => {
-      current = false;
-    };
-  }, [attempt]);
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [notice]);
 
-  const retry = () => {
-    setState('loading');
-    setAttempt((value) => value + 1);
+  // Список после возвращения из формы остаётся на том же месте, а форма всегда открывается сверху.
+  const go = (next: Screen) => {
+    scrollTops.current[screen.name] = window.scrollY;
+    setScreen(next);
+  };
+  useLayoutEffect(() => {
+    const isList = screen.name === 'stock' || screen.name === 'products';
+    window.scrollTo(0, isList ? (scrollTops.current[screen.name] ?? 0) : 0);
+  }, [screen]);
+
+  const undo = async (action: () => Promise<unknown>) => {
+    setNotice(null);
+    try {
+      await action();
+      await lots.reload();
+    } catch (error) {
+      notify({ text: errorText(error) });
+    }
   };
 
-  switch (state) {
-    case 'loading':
-      return (
-        <main className="screen" aria-busy="true">
-          <div className="spinner" role="status" aria-label="Загрузка" />
-        </main>
-      );
-    case 'ready':
-      return <Message title="Запасов пока нет" text="Скоро здесь появятся продукты и сроки, до которых их нужно съесть." />;
-    case 'forbidden':
-      return <Message title="Нет доступа" text="Это личное приложение. Доступ выдаёт его владелец." />;
-    case 'unauthorized':
-    case 'expired':
-      return (
-        <Message
-          title="Сеанс устарел"
-          text="Закройте приложение и откройте его снова из чата с ботом."
-          action={{ label: 'Закрыть', run: onClose }}
-        />
-      );
-    case 'network':
-      return (
-        <Message
-          title="Нет связи с сервером"
-          text="Проверьте интернет и попробуйте ещё раз."
-          action={{ label: 'Повторить', run: retry }}
-        />
-      );
-    default:
-      return (
-        <Message
-          title="Что-то сломалось"
-          text="Сервер ответил с ошибкой. Попробуйте ещё раз чуть позже."
-          action={{ label: 'Повторить', run: retry }}
-        />
-      );
-  }
-}
+  const toStock = () => {
+    go({ name: 'stock' });
+    void lots.reload();
+  };
+  const toProducts = () => go({ name: 'products' });
 
-interface MessageProps {
-  title: string;
-  text: string;
-  action?: { label: string; run: () => void };
-}
-
-function Message({ title, text, action }: MessageProps) {
+  const isForm = screen.name === 'lot' || screen.name === 'product';
   return (
-    <main className="screen">
-      <h1>{title}</h1>
-      <p>{text}</p>
-      {action && (
-        <button type="button" onClick={action.run}>
-          {action.label}
-        </button>
+    <>
+      <main className={isForm ? 'page' : 'page with-tabs'}>
+        {screen.name === 'stock' && (
+          <Stock lots={lots} notify={notify} onAdd={() => go({ name: 'lot' })} onEdit={(lot) => go({ name: 'lot', lot })} />
+        )}
+        {screen.name === 'lot' && <LotForm lot={screen.lot} settings={settings} notify={notify} onClose={toStock} />}
+        {screen.name === 'products' && <Products onEdit={(product) => go({ name: 'product', product })} />}
+        {screen.name === 'product' && <ProductForm product={screen.product} settings={settings} notify={notify} onClose={toProducts} />}
+      </main>
+
+      {notice && (
+        <div className={isForm ? 'notice' : 'notice above-tabs'} role="status">
+          <span>{notice.text}</span>
+          {notice.undo && (
+            <button type="button" onClick={() => void undo(notice.undo!)}>
+              Отменить
+            </button>
+          )}
+        </div>
       )}
-    </main>
+
+      {!isForm && (
+        <nav className="tabs">
+          <button type="button" aria-current={screen.name === 'stock' ? 'page' : undefined} onClick={toStock}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M7 3h10a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM6 10h12M9 6v1.5M9 13v3" />
+            </svg>
+            Запасы
+          </button>
+          <button type="button" aria-current={screen.name === 'products' ? 'page' : undefined} onClick={toProducts}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5v5M8 14.5v5" />
+            </svg>
+            Настройки
+          </button>
+        </nav>
+      )}
+    </>
   );
 }

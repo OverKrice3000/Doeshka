@@ -9,6 +9,12 @@ import * as schema from './schema';
 
 export const DB_FILE = 'doeshka.db';
 
+/** Подходит и сама база, и транзакция. */
+export type Orm = Pick<
+  BetterSQLite3Database<typeof schema>,
+  'select' | 'insert' | 'update' | 'delete' | 'transaction'
+>;
+
 export interface Db {
   orm: BetterSQLite3Database<typeof schema>;
   ping(): boolean;
@@ -46,7 +52,7 @@ export function openDatabase(dataDir: string, migrationsDir: string): Db {
   }
 }
 
-export function readSettings(db: Db): Settings {
-  const row = db.orm.select().from(schema.settings).where(eq(schema.settings.id, 1)).get();
+export function readSettings(orm: Orm): Settings {
+  const row = orm.select().from(schema.settings).where(eq(schema.settings.id, 1)).get();
   return settingsSchema.parse(row);
 }

@@ -1,8 +1,10 @@
 import { createHmac } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { onTestFinished } from 'vitest';
+import { openDatabase } from '../src/db/index';
+import { createServer } from '../src/http/server';
 
 export const TOKEN = '1:test-token';
 export const NOW = new Date('2026-12-26T12:00:00Z');
@@ -29,4 +31,44 @@ export function tempDir(): string {
     rmSync(dir, { recursive: true, force: true });
   });
   return dir;
+}
+
+/** Сервер на временной базе. Часы можно переставить через clock.now. */
+export async function setup({ botHealthy = true } = {}) {
+  const dir = tempDir();
+  const webDir = join(dir, 'web');
+  mkdirSync(join(webDir, 'assets'), { recursive: true });
+  writeFileSync(join(webDir, 'index.html'), '<title>Доешка</title>');
+  writeFileSync(join(webDir, 'assets/app-abc.js'), '1');
+  const db = openDatabase(join(dir, 'data'), MIGRATIONS_DIR);
+  const clock = { now: NOW };
+  const app = await createServer({
+    db,
+    botToken: TOKEN,
+    allowedUserIds: new Set([42]),
+    isBotHealthy: () => botHealthy,
+    webDir,
+    logLevel: 'silent',
+    now: () => clock.now,
+  });
+  onTestFinished(async () => {
+    await app.close();
+    db.close();
+  });
+
+  const get = (url: string, initData?: string) =>
+    app.inject({ url, headers: initData === undefined ? {} : { authorization: `tma ${initData}` } });
+
+  /** Запрос от разрешённого пользователя. */
+  async function call<T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, payload?: object) {
+    const authorization = `tma ${signInitData({ auth_date: String(Math.floor(clock.now.getTime() / 1000)) })}`;
+    const response = await app.inject({
+      method,
+      url: `/api${path}`,
+      headers: { authorization },
+      ...(payload && { payload }),
+    });
+    return { status: response.statusCode, body: (response.body ? response.json() : null) as T };
+  }
+  return { db, clock, get, call };
 }

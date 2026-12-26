@@ -3,8 +3,10 @@ import { resolve, sep } from 'node:path';
 import type { ApiError, ApiErrorCode } from '@doeshka/core';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
-import { readSettings, type Db } from '../db/index';
+import type { Db } from '../db/index';
+import { ServiceError } from '../services/errors';
 import { verifyInitData, type TelegramUser } from './init-data';
+import { registerRoutes } from './routes';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -36,6 +38,16 @@ export async function createServer(deps: ServerDeps): Promise<FastifyInstance> {
       .send({ status: ok ? 'ok' : 'error' });
   });
 
+  app.setErrorHandler((error: FastifyError | ServiceError, request, reply) => {
+    if (error instanceof ServiceError) {
+      return reply.code(error.statusCode).send(apiError(error.code, error.message));
+    }
+    const status = error.statusCode ?? 500;
+    if (status < 500) return reply.code(status).send(apiError('bad_request', 'Неверный запрос'));
+    request.log.error({ err: error }, 'Ошибка обработки запроса');
+    return reply.code(500).send(apiError('internal', 'Внутренняя ошибка'));
+  });
+
   await app.register(
     (api, _options, done) => {
       api.decorateRequest('user', null);
@@ -58,7 +70,7 @@ export async function createServer(deps: ServerDeps): Promise<FastifyInstance> {
         request.user = result.user;
       });
 
-      api.get('/settings', () => readSettings(deps.db));
+      registerRoutes(api, deps.db.orm, now);
 
       // Без этого маршрута неизвестные адреса /api достались бы раздаче файлов, минуя проверку доступа.
       api.all('/*', (_request, reply) => reply.code(404).send(apiError('not_found', 'Не найдено')));
@@ -66,13 +78,6 @@ export async function createServer(deps: ServerDeps): Promise<FastifyInstance> {
     },
     { prefix: '/api' },
   );
-
-  app.setErrorHandler((error: FastifyError, request, reply) => {
-    const status = error.statusCode ?? 500;
-    if (status < 500) return reply.code(status).send(apiError('bad_request', 'Неверный запрос'));
-    request.log.error({ err: error }, 'Ошибка обработки запроса');
-    return reply.code(500).send(apiError('internal', 'Внутренняя ошибка'));
-  });
 
   const webDir = resolve(deps.webDir);
   if (existsSync(webDir)) {

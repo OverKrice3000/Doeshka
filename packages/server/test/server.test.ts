@@ -1,35 +1,6 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { DEFAULT_SETTINGS } from '@doeshka/core';
-import { describe, expect, it, onTestFinished } from 'vitest';
-import { openDatabase } from '../src/db/index';
-import { createServer } from '../src/http/server';
-import { MIGRATIONS_DIR, NOW, signInitData, tempDir, TOKEN } from './helpers';
-
-async function setup(botHealthy = true) {
-  const dir = tempDir();
-  const webDir = join(dir, 'web');
-  mkdirSync(join(webDir, 'assets'), { recursive: true });
-  writeFileSync(join(webDir, 'index.html'), '<title>Доешка</title>');
-  writeFileSync(join(webDir, 'assets/app-abc.js'), '1');
-  const db = openDatabase(join(dir, 'data'), MIGRATIONS_DIR);
-  const app = await createServer({
-    db,
-    botToken: TOKEN,
-    allowedUserIds: new Set([42]),
-    isBotHealthy: () => botHealthy,
-    webDir,
-    logLevel: 'silent',
-    now: () => NOW,
-  });
-  onTestFinished(async () => {
-    await app.close();
-    db.close();
-  });
-  const get = (url: string, initData?: string) =>
-    app.inject({ url, headers: initData === undefined ? {} : { authorization: `tma ${initData}` } });
-  return { db, get };
-}
+import { describe, expect, it } from 'vitest';
+import { setup, signInitData } from './helpers';
 
 describe('/health', () => {
   it('отвечает ok без авторизации и без подробностей', async () => {
@@ -40,7 +11,7 @@ describe('/health', () => {
   });
 
   it('отвечает 503, если бот не работает', async () => {
-    const { get } = await setup(false);
+    const { get } = await setup({ botHealthy: false });
     expect((await get('/health')).statusCode).toBe(503);
   });
 
