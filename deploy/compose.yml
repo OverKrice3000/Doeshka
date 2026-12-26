@@ -1,0 +1,35 @@
+name: doeshka
+
+services:
+  app:
+    image: ${IMAGE_REPO:?}:${IMAGE_TAG:?}
+    # UID и GID пользователя деплоя: файлы в ./data принадлежат ему, а не root.
+    user: ${APP_UID:?}:${APP_GID:?}
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 15s
+    ports:
+      - 127.0.0.1:${APP_PORT:?}:3000
+    environment:
+      BOT_TOKEN: ${BOT_TOKEN:?}
+      ALLOWED_USER_IDS: ${ALLOWED_USER_IDS:?}
+      APP_URL: ${APP_URL:?}
+    volumes:
+      - ./data:/data
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'

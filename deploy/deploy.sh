@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+# Обновляет приложение на сервере. Запускается workflow деплоя:
+#   bash "$DEPLOY_PATH/incoming/deploy.sh" <тег образа>
+# Рядом должны лежать новые compose.yml и .env.
+# Трогает только проект doeshka и образы из IMAGE_REPO.
+set -euo pipefail
+
+NEW_TAG=${1:?Укажите тег образа}
+HEALTH_TIMEOUT=${HEALTH_TIMEOUT:-60}
+
+INCOMING=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+cd "$INCOMING/.."
+
+log() { echo "==> $*"; }
+fail() { echo "ОШИБКА: $*" >&2; exit 1; }
+
+# read_env <файл> <имя>
+read_env() { sed -n "s/^$2=//p" "$1" | tail -n 1; }
+
+compose() { docker compose --project-directory . "$@"; }
+
+wait_healthy() {
+  local port deadline
+  port=$(read_env .env APP_PORT)
+  deadline=$((SECONDS + HEALTH_TIMEOUT))
+  while ((SECONDS < deadline)); do
+    if curl -fsS --max-time 3 "http://127.0.0.1:$port/health" >/dev/null 2>&1; then return 0; fi
+    sleep 2
+  done
+  return 1
+}
+
+switched=0
+finished=0
+
+on_exit() {
+  local code=$?
+  trap - EXIT
+  set +e
+  if ((switched && !finished)); then
+    ((code)) || code=1
+    rollback
+  fi
+  # В incoming лежит .env с токеном.
+  rm -rf "$INCOMING" .env.next
+  exit "$code"
+}
+
+rollback() {
+  log "Новая версия не заработала, последние строки лога:"
+  compose logs --no-color --tail 50 app
+  if [[ ! -f .env.prev ]]; then
+    log "Прежней версии нет, останавливаю приложение"
+    compose down
+    rm -f .env compose.yml
+    return
+  fi
+  log "Возвращаю версию $(read_env .env.prev IMAGE_TAG)"
+  mv -f .env.prev .env
+  mv -f compose.yml.prev compose.yml
+  if compose up -d --remove-orphans && wait_healthy; then
+    log "Прежняя версия работает. База из бэкапа не восстанавливалась, копии — в data/backups"
+  else
+    log "ПРЕЖНЯЯ ВЕРСИЯ ТОЖЕ НЕ ОТВЕЧАЕТ, нужна проверка вручную"
+  fi
+}
+
+trap on_exit EXIT
+trap 'exit 130' INT TERM HUP
+
+(($(id -u) != 0)) || fail "запускайте от отдельного пользователя, а не от root"
+[[ $NEW_TAG =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]*$ ]] || fail "неверный тег образа"
+[[ -f $INCOMING/compose.yml && -f $INCOMING/.env ]] || fail "в incoming нет compose.yml или .env"
+command -v curl >/dev/null || fail "не установлен curl"
+
+umask 077
+# Файлы .prev остаются, если прошлый запуск оборвался посреди обновления: рабочая версия в них.
+if [[ -f .env.prev && -f compose.yml.prev ]]; then
+  log "Прошлый деплой был прерван, прежней считается версия из .env.prev"
+  mv -f .env.prev .env
+  mv -f compose.yml.prev compose.yml
+fi
+old_tag=
+if [[ -f .env && -f compose.yml ]]; then old_tag=$(read_env .env IMAGE_TAG); fi
+log "Сейчас: ${old_tag:-не установлено}, новая версия: $NEW_TAG"
+
+{
+  cat "$INCOMING/.env"
+  echo "IMAGE_TAG=$NEW_TAG"
+  echo "APP_UID=$(id -u)"
+  echo "APP_GID=$(id -g)"
+} >.env.next
+repo=$(read_env .env.next IMAGE_REPO)
+[[ -n $repo ]] || fail "в .env нет IMAGE_REPO"
+next() { compose --env-file .env.next -f "$INCOMING/compose.yml" "$@"; }
+
+log "Скачиваю образ"
+next pull --quiet app
+
+log "Делаю бэкап базы"
+mkdir -p data
+next run --rm --no-deps -T app node dist/backup.js </dev/null
+
+log "Запускаю новую версию"
+if [[ -n $old_tag ]]; then
+  cp -p .env .env.prev
+  cp -p compose.yml compose.yml.prev
+fi
+switched=1
+mv -f .env.next .env
+cp "$INCOMING/compose.yml" compose.yml
+compose up -d --remove-orphans
+wait_healthy || fail "/health не ответил за $HEALTH_TIMEOUT с"
+finished=1
+rm -f .env.prev compose.yml.prev
+log "Версия $NEW_TAG работает"
+
+# Остаются текущий образ и прежний; если тег не изменился — самый новый из остальных.
+kept=0
+while read -r tag; do
+  [[ -n $tag && $tag != "<none>" ]] || continue
+  ((++kept > 2)) || continue
+  docker image rm "$repo:$tag" >/dev/null || log "Не удалось удалить старый образ $tag"
+done < <({ echo "$NEW_TAG"; echo "$old_tag"; docker image ls "$repo" --format '{{.Tag}}'; } | awk 'NF && !seen[$0]++')
