@@ -42,11 +42,7 @@ sudo apt-get update && sudo apt-get install docker-compose-v2
 
 ## 2. Каталог и ключ
 
-Используется существующий пользователь `deploy`, общий для всех проектов. Проверьте, что он состоит в группе `docker`:
-
-```bash
-id deploy
-```
+Используется существующий пользователь `deploy`, общий для всех проектов. В группу `docker` его добавлять **не нужно**: она фактически даёт права root. Вместо этого Доешка работает в rootless Docker, см. шаг 3.
 
 Создайте каталог приложения:
 
@@ -54,7 +50,7 @@ id deploy
 sudo install -d -m 700 -o deploy -g "$(id -gn deploy)" /opt/doeshka
 ```
 
-Группа `docker` фактически даёт права root, поэтому для Доешки нужен отдельный ключ: его можно отозвать, не задев другие проекты.
+Для Доешки нужен отдельный ключ: его можно отозвать, не задев другие проекты.
 
 **На своём компьютере** создайте ключ без пароля. `doeshka-deploy` в конце — просто подпись, чтобы узнать ключ в списке:
 
@@ -78,7 +74,111 @@ ssh -i ~/.ssh/doeshka_deploy -o IdentitiesOnly=yes deploy@АДРЕС_СЕРВЕ�
 
 Если файрвол пускает по SSH только с определённых адресов, GitHub Actions не подключится: адреса его серверов меняются.
 
-## 3. nginx
+## 3. Rootless Docker
+
+Это второй Docker, который целиком работает от пользователя `deploy`, без прав root. Основной Docker и его контейнеры он не трогает.
+
+Если `deploy` уже добавлен в группу `docker` только ради Доешки, уберите его оттуда:
+
+```bash
+sudo gpasswd -d deploy docker
+```
+
+Узнайте, откуда установлен Docker:
+
+```bash
+dpkg -l | grep -E 'docker-ce |docker.io '
+```
+
+### Если `docker.io` (пакет Ubuntu)
+
+Проверено на Ubuntu 22.04, 24.04 и 26.04 с Docker 29.1.3.
+
+```bash
+sudo apt-get update && sudo apt-get install -y uidmap dbus-user-session systemd-container rootlesskit slirp4netns
+```
+
+Установщику нужна папка, где рядом лежат он сам, `dockerd-rootless.sh` и `docker`:
+
+```bash
+sudo mkdir -p /usr/local/lib/docker-rootless && sudo ln -sfn /usr/bin/docker /usr/local/lib/docker-rootless/docker
+```
+
+В Ubuntu 26.04 скрипты уже есть в пакете:
+
+```bash
+sudo ln -sfn /usr/share/docker.io/contrib/dockerd-rootless.sh /usr/local/lib/docker-rootless/ && sudo ln -sfn /usr/share/docker.io/contrib/dockerd-rootless-setuptool.sh /usr/local/lib/docker-rootless/
+```
+
+В Ubuntu 22.04 и 24.04 их в пакете нет. Скачайте те же файлы из официального репозитория Docker:
+
+```bash
+cd /usr/local/lib/docker-rootless && sudo curl -fsSL --remote-name-all https://raw.githubusercontent.com/moby/moby/docker-v29.1.3/contrib/dockerd-rootless.sh https://raw.githubusercontent.com/moby/moby/docker-v29.1.3/contrib/dockerd-rootless-setuptool.sh
+```
+
+Сверьте контрольные суммы, они совпадают с файлами из пакета Ubuntu 26.04. Обе строки должны закончиться на `OK`, иначе файлы не запускайте:
+
+```bash
+printf '%s\n' 'e68ef6550fea1b5c01b5cc7a400a6b44ee28159d7714758c3845759e03e079dc  dockerd-rootless-setuptool.sh' '8eb00d61b5e78ffc0dcd628f056389b5859cc61d6fe3ce17b4a3a4b08143c8a5  dockerd-rootless.sh' | sha256sum -c
+```
+
+```bash
+sudo chmod 755 dockerd-rootless.sh dockerd-rootless-setuptool.sh
+```
+
+### Если `docker-ce` (репозиторий Docker)
+
+```bash
+sudo apt-get update && sudo apt-get install -y uidmap dbus-user-session systemd-container docker-ce-rootless-extras
+```
+
+### Дальше одинаково
+
+Проверьте, что пользователю выделены дополнительные UID. Должны вывестись две строки `deploy:…:65536`:
+
+```bash
+grep ^deploy: /etc/subuid /etc/subgid
+```
+
+Разрешите службам `deploy` работать без входа в систему, иначе после перезагрузки сервера бот не запустится:
+
+```bash
+sudo loginctl enable-linger deploy
+```
+
+Откройте сеанс пользователя `deploy`. `sudo -u` или `su` здесь не подойдут, установщик не увидит systemd:
+
+```bash
+sudo machinectl shell deploy@
+```
+
+В этом сеансе выполните установку. `--force` нужен только потому, что основной Docker продолжает работать:
+
+```bash
+export PATH=/usr/local/lib/docker-rootless:$PATH
+```
+
+```bash
+dockerd-rootless-setuptool.sh install --force
+```
+
+В конце должно быть `Current context is now "rootless"`.
+
+```bash
+systemctl --user enable --now docker
+```
+
+Проверьте результат. В выводе должно быть `name=rootless`:
+
+```bash
+docker info --format '{{json .SecurityOptions}}'
+```
+
+Выйдите из сеанса командой `exit`.
+
+Контейнер Доешки виден только в этом Docker. В `sudo docker ps` его не будет, это нормально.
+
+## 4. nginx
 
 Найдите файл с блоком `server` для `personal-blog.ru` и порта 443:
 
@@ -126,7 +226,7 @@ sudo nginx -t && sudo systemctl reload nginx
 
 До первого деплоя `https://personal-blog.ru/doeshka/` отвечает `502`, это нормально. Остальные страницы сайта должны работать как раньше.
 
-## 4. Бот
+## 5. Бот
 
 В [@BotFather](https://t.me/BotFather) отправьте `/newbot`, задайте имя и сохраните токен. Он понадобится только в секретах GitHub.
 
@@ -134,7 +234,7 @@ sudo nginx -t && sudo systemctl reload nginx
 
 Для разработки создайте второго бота: с одним токеном может работать только один экземпляр.
 
-## 5. Секреты в GitHub
+## 6. Секреты в GitHub
 
 Репозиторий → **Settings** → **Secrets and variables** → **Actions** → **New repository secret**.
 
@@ -165,7 +265,7 @@ cat /etc/ssh/ssh_host_ed25519_key.pub
 
 **`ALLOWED_USER_IDS`.** Если не знаете свой ID, укажите `1` и выполните деплой. В ответ на `/start` бот откажет и покажет ваш ID. Впишите его в секрет и запустите деплой ещё раз.
 
-## 6. Первый деплой
+## 7. Первый деплой
 
 **Actions** → **Деплой** → **Run workflow**. Затем проверьте:
 

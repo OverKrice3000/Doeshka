@@ -21,6 +21,10 @@ if [[ ${1:-} == --login ]]; then
 fi
 if [[ -d $INCOMING/.docker ]]; then export DOCKER_CONFIG="$INCOMING/.docker"; fi
 
+# Rootless Docker этого пользователя, если он есть. Задан явно: свой DOCKER_CONFIG не знает о контексте rootless.
+rootless_socket=/run/user/$(id -u)/docker.sock
+if [[ -S $rootless_socket ]]; then export DOCKER_HOST="unix://$rootless_socket"; fi
+
 NEW_TAG=${1:?Укажите тег образа}
 HEALTH_TIMEOUT=${HEALTH_TIMEOUT:-60}
 
@@ -89,6 +93,16 @@ trap 'exit 130' INT TERM HUP
 command -v curl >/dev/null || fail "не установлен curl"
 docker compose version >/dev/null 2>&1 ||
   fail "пользователю $(id -un) недоступен плагин Docker Compose v2, см. шаг 1 в deploy/SERVER_SETUP.md"
+security=$(docker info --format '{{json .SecurityOptions}}' 2>/dev/null) && [[ $security == \[* ]] ||
+  fail "пользователю $(id -un) недоступен Docker: rootless Docker не запущен, см. шаг 3 в deploy/SERVER_SETUP.md"
+
+# В rootless Docker UID 0 внутри контейнера — это текущий пользователь снаружи, прав root у него нет.
+# С любым другим UID контейнер не смог бы писать в ./data.
+if [[ $security == *name=rootless* ]]; then
+  app_uid=0 app_gid=0
+else
+  app_uid=$(id -u) app_gid=$(id -g)
+fi
 
 umask 077
 # Файлы .prev остаются, если прошлый запуск оборвался посреди обновления: рабочая версия в них.
@@ -104,8 +118,8 @@ log "Сейчас: ${old_tag:-не установлено}, новая верс�
 {
   cat "$INCOMING/.env"
   echo "IMAGE_TAG=$NEW_TAG"
-  echo "APP_UID=$(id -u)"
-  echo "APP_GID=$(id -g)"
+  echo "APP_UID=$app_uid"
+  echo "APP_GID=$app_gid"
 } >.env.next
 repo=$(read_env .env.next IMAGE_REPO)
 [[ -n $repo ]] || fail "в .env нет IMAGE_REPO"

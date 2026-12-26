@@ -40,32 +40,48 @@ Telegram открывает Mini App только по HTTPS. Поэтому д�
 
 Скрипт [deploy/deploy.sh](deploy/deploy.sh) делает бэкап базы, запускает новую версию и ждёт ответа `/health`. Если за 60 секунд ответа нет, он возвращает прежний образ вместе с прежними настройками, а workflow завершается с ошибкой. `/health` проверяет и связь бота с Telegram, поэтому деплой с неверным токеном тоже откатится.
 
+### Команды на сервере
+
+Доешка работает в отдельном rootless Docker пользователя `deploy`, в `sudo docker ps` её не видно. Для всех команд ниже откройте его оболочку и укажите этот Docker:
+
+```bash
+sudo -u deploy -H bash
+```
+
+```bash
+export DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock && cd /opt/doeshka
+```
+
+Состояние и последние строки лога:
+
+```bash
+docker compose ps
+```
+
+```bash
+docker compose logs --tail 50
+```
+
 ### Вернуть прежнюю версию вручную
 
 Нужно, если версия прошла проверку, но работает неправильно. На сервере хранятся два последних образа:
 
 ```bash
-sudo docker image ls "$(sudo sed -n 's/^IMAGE_REPO=//p' /opt/doeshka/.env)"
+docker image ls "$(sed -n 's/^IMAGE_REPO=//p' .env)"
 ```
 
-Впишите нужный тег в `IMAGE_TAG` в `/opt/doeshka/.env` и примените:
+Впишите нужный тег в `IMAGE_TAG` в файле `.env` и примените:
 
 ```bash
-sudo -u deploy sh -c 'cd /opt/doeshka && docker compose up -d'
+docker compose up -d
 ```
 
 ### Восстановить базу из бэкапа
 
 При откате база сама не восстанавливается: миграции только добавляют поля и таблицы, поэтому прежняя версия работает и с новой базой. Восстанавливать стоит только испорченные данные. Всё, что внесено после бэкапа, пропадёт.
 
-Откройте оболочку от имени пользователя деплоя, остальные команды выполняйте в ней:
-
 ```bash
-sudo -u deploy bash
-```
-
-```bash
-cd /opt/doeshka && ls -l data/backups
+ls -l data/backups
 ```
 
 ```bash

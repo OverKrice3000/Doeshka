@@ -141,7 +141,7 @@ jobs:
             if curl -fsS --max-time 10 "${APP_URL}health" | grep -qF '{"status":"ok"}'; then exit 0; fi
             sleep 3
           done
-          echo "::error::Приложение запущено, но /health не отвечает снаружи. Проверьте блок location в nginx: deploy/SERVER_SETUP.md, шаг 3"
+          echo "::error::Приложение запущено, но /health не отвечает снаружи. Проверьте блок location в nginx: deploy/SERVER_SETUP.md, шаг 4"
           exit 1
 
       - name: Удаление ключа
