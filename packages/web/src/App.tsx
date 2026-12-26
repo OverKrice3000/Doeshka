@@ -16,7 +16,7 @@ import { useResource } from './useResource';
 
 const NOTICE_MS = 6_000;
 
-/** Экраны с нижней панелью. Остальные открываются поверх них. */
+/** Screens with the bottom bar. The others open on top of them. */
 const TABS: readonly Screen['name'][] = ['stock', 'recipes', 'settings'];
 
 export function App() {
@@ -33,7 +33,7 @@ function Session() {
   return <Loading />;
 }
 
-/** Кнопка бота открывает приложение сразу на рецепте: `…/doeshka/?recipe=5`. */
+/** The bot button opens the app straight on a recipe: `…/doeshka/?recipe=5`. */
 function initialScreen(): Screen {
   const id = Number(new URLSearchParams(location.search).get('recipe'));
   return Number.isInteger(id) && id > 0 ? { name: 'recipe', id } : { name: 'stock' };
@@ -53,7 +53,7 @@ function Main({ settings, onSettingsSaved }: { settings: Settings; onSettingsSav
     return () => clearTimeout(timer);
   }, [notice]);
 
-  // Список после возвращения из формы остаётся на том же месте, а форма всегда открывается сверху.
+  // After returning from a form the list keeps its position, while a form always opens at the top.
   const go = (next: Screen) => {
     scrollTops.current[screen.name] = window.scrollY;
     setScreen(next);

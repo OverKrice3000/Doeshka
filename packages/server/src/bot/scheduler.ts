@@ -2,7 +2,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 
 const INTERVAL_MS = 60_000;
 
-/** Выполняет задачу сразу и затем раз в минуту. Запуски не накладываются друг на друга. */
+/** Runs the task immediately and then once a minute. Runs never overlap. */
 export function startScheduler(task: () => Promise<void>, intervalMs = INTERVAL_MS): { stop(): Promise<void> } {
   const abort = new AbortController();
   const loop = (async () => {
@@ -12,7 +12,7 @@ export function startScheduler(task: () => Promise<void>, intervalMs = INTERVAL_
     }
   })();
   return {
-    // Начатая отправка доводится до конца: иначе сообщение ушло бы, а запись о нём пропала.
+    // A started delivery is finished: otherwise the message would be sent but its record lost.
     stop: async () => {
       abort.abort();
       await loop;

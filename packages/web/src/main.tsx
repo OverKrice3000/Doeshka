@@ -9,7 +9,7 @@ webApp?.ready();
 webApp?.expand();
 
 const root = document.getElementById('root');
-if (!root) throw new Error('Нет элемента #root');
+if (!root) throw new Error('Element #root not found');
 createRoot(root).render(
   <StrictMode>
     <App />

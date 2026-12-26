@@ -1,4 +1,4 @@
-name: Деплой
+name: Deploy
 
 on:
   workflow_dispatch:
@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   secrets:
-    name: Проверка секретов
+    name: Check secrets
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -34,14 +34,14 @@ jobs:
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
 
   check:
-    name: Проверки
+    name: Checks
     needs: secrets
     uses: ./.github/workflows/ci.yml
     permissions:
       contents: read
 
   deploy:
-    name: Деплой
+    name: Deploy
     needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -50,7 +50,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Имя образа
+      - name: Image name
         run: echo "IMAGE_REPO=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
 
       - uses: docker/setup-buildx-action@v4
@@ -59,7 +59,7 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Сборка образа
+      - name: Build image
         uses: docker/build-push-action@v7
         with:
           context: .
@@ -70,7 +70,7 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Настройка SSH
+      - name: Set up SSH
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_PORT: ${{ secrets.SSH_PORT }}
@@ -95,7 +95,7 @@ jobs:
             ServerAliveInterval 15
           EOF
 
-      - name: Передача файлов
+      - name: Upload files
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           ALLOWED_USER_IDS: ${{ secrets.ALLOWED_USER_IDS }}
@@ -112,38 +112,38 @@ jobs:
           tar -cf - incoming |
             ssh production "umask 077 && cd '$DEPLOY_PATH' && rm -rf incoming && tar -xf - --no-same-owner"
 
-      - name: Вход в GHCR на сервере
+      - name: Log in to GHCR on the server
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
         run: |
-          # Вход хранится в incoming/.docker, а не в ~/.docker: пользователь на сервере общий с другими проектами.
+          # The login is kept in incoming/.docker, not in ~/.docker: the server user is shared with other projects.
           printf '%s' "$GITHUB_TOKEN" |
             ssh production "bash '$DEPLOY_PATH/incoming/deploy.sh' --login ghcr.io '$GITHUB_ACTOR'"
 
-      - name: Обновление
+      - name: Update
         env:
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
         run: ssh production "bash '$DEPLOY_PATH/incoming/deploy.sh' '$GITHUB_SHA'"
 
-      - name: Удаление временных файлов и входа в GHCR на сервере
+      - name: Remove temporary files and the GHCR login from the server
         if: always()
         env:
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
         run: ssh production "rm -rf '$DEPLOY_PATH/incoming'" || true
 
-      - name: Проверка снаружи
+      - name: Check from outside
         env:
           APP_URL: ${{ secrets.APP_URL }}
         run: |
-          # Проверяется и тело: ответ 200 мог бы дать другой сайт на том же домене.
+          # The body is checked too: another site on the same domain could also answer 200.
           for _ in 1 2 3 4 5; do
             if curl -fsS --max-time 10 "${APP_URL}health" | grep -qF '{"status":"ok"}'; then exit 0; fi
             sleep 3
           done
-          echo "::error::Приложение запущено, но /health не отвечает снаружи. Проверьте блок location в nginx: deploy/SERVER_SETUP.md, шаг 4"
+          echo "::error::The app is running, but /health does not answer from outside. Check the nginx location block: deploy/SERVER_SETUP.md, step 4"
           exit 1
 
-      - name: Удаление ключа
+      - name: Remove the key
         if: always()
         run: rm -rf ~/.ssh/deploy_key incoming

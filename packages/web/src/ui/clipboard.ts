@@ -1,4 +1,4 @@
-/** Веб-версия Telegram открывает приложение во фрейме, где новый API буфера бывает запрещён. Тогда — старый способ. */
+/** Telegram Web opens the app in a frame where the new clipboard API may be blocked. Then the old way is used. */
 export async function copyText(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);

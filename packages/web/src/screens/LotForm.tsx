@@ -36,7 +36,7 @@ const EXPIRY_PRESETS: { label: string; apply: (from: IsoDate) => IsoDate }[] = [
 ];
 
 interface LotFormProps {
-  /** Нет — новая покупка. */
+  /** Absent for a new purchase. */
   lot: Lot | undefined;
   settings: Settings;
   notify: Notify;
@@ -46,7 +46,7 @@ interface LotFormProps {
 type Errors = Partial<Record<'product' | 'quantity' | 'note' | 'purchasedOn' | 'expiresOn' | 'openedOn', string>>;
 
 export function LotForm(props: LotFormProps) {
-  // Новый ключ очищает форму после «Сохранить и добавить ещё».
+  // A new key clears the form after "Сохранить и добавить ещё".
   const [round, setRound] = useState(0);
   useBackButton(props.onClose);
   return <LotFields key={round} {...props} onAddAnother={() => setRound((value) => value + 1)} />;
@@ -64,7 +64,7 @@ function LotFields({ lot, settings, notify, onClose, onAddAnother }: LotFormProp
   const [purchasedOn, setPurchasedOn] = useState(lot?.purchasedOn ?? today);
   const [expiresOn, setExpiresOn] = useState(lot?.expiresOn ?? '');
   const [openedOn, setOpenedOn] = useState(lot?.openedOn ?? '');
-  // Пока срок не введён вручную, он следует за датой покупки и продуктом.
+  // Until the expiry date is entered by hand, it follows the purchase date and the product.
   const [isExpiryManual, setExpiryManual] = useState(lot !== undefined);
   const [errors, setErrors] = useState<Errors>({});
   const [failure, setFailure] = useState('');
@@ -144,7 +144,7 @@ function LotFields({ lot, settings, notify, onClose, onAddAnother }: LotFormProp
         else onClose();
       }
     } catch (error) {
-      // Форма остаётся на экране со всеми введёнными данными.
+      // The form stays on screen with everything the user entered.
       setFailure(errorText(error));
       setSaving(false);
     }
@@ -269,7 +269,7 @@ function validate(values: LotCreate, name: string, hasProduct: boolean, openedOn
     const field = issue.path[0] as keyof Errors;
     errors[field] ??= field === 'product' ? 'Название должно быть не длиннее 80 символов' : issue.message;
   }
-  // Zod проверяет порядок дат, только когда все поля верны, а подсказать о нём лучше сразу.
+  // Zod checks the order of dates only when all fields are valid, but the hint is more useful right away.
   if (!errors.expiresOn && !errors.purchasedOn && values.expiresOn < values.purchasedOn) errors.expiresOn = EXPIRES_BEFORE_PURCHASE;
   if (openedOn && openedOn < values.purchasedOn) errors.openedOn = OPENED_BEFORE_PURCHASE;
   return errors;

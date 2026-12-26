@@ -16,7 +16,7 @@ const EXAMPLE_TERMS = [7, 30, 180];
 
 const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-/** Старые версии Android не умеют перечислять пояса, тогда выбор — между текущим и поясом телефона. */
+/** Old Android versions cannot list time zones; then the choice is between the current one and the phone's. */
 function zoneOptions(current: string): string[] {
   const known = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [];
   return [...new Set([current, deviceZone, ...known])].sort();

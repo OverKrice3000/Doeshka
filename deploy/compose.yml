@@ -3,7 +3,7 @@ name: doeshka
 services:
   app:
     image: ${IMAGE_REPO:?}:${IMAGE_TAG:?}
-    # Задаёт deploy.sh так, чтобы файлы в ./data принадлежали пользователю деплоя, а не root.
+    # Set by deploy.sh so that files in ./data belong to the deploy user, not to root.
     user: ${APP_UID:?}:${APP_GID:?}
     init: true
     restart: unless-stopped

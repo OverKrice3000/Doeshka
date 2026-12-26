@@ -9,7 +9,7 @@ export interface SuggestCandidate {
   lastUsedAt: string | null;
 }
 
-/** Раздел 6.4 плана. Пункт «Создать» занимает одно из восьми мест. */
+/** Plan, section 6.4. The "create" option takes one of the eight places. */
 export function suggestProducts<T extends SuggestCandidate>(
   products: readonly T[],
   query: string,
@@ -34,7 +34,7 @@ export function suggestProducts<T extends SuggestCandidate>(
 function matchGroup(name: string, needle: string): number | null {
   if (name.startsWith(needle)) return 0;
   if (!name.includes(needle)) return null;
-  // Начало слова — место, перед которым стоит не буква и не цифра.
+  // A word starts where the previous character is neither a letter nor a digit.
   for (let index = name.indexOf(needle); index >= 0; index = name.indexOf(needle, index + 1)) {
     if (!/[\p{L}\p{N}]/u.test(name[index - 1] ?? '')) return 1;
   }

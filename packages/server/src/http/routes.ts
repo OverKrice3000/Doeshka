@@ -28,7 +28,7 @@ function parse<T extends z.ZodType>(schema: T, value: unknown): z.output<T> {
 
 const idOf = (request: FastifyRequest): number => parse(idSchema, request.params).id;
 
-/** Регистрируется внутри `/api`, после проверки доступа. */
+/** Registered inside `/api`, after the access check. */
 export function registerRoutes(api: FastifyInstance, orm: Orm, now: () => Date): void {
   api.get('/settings', () => readSettings(orm));
   api.patch('/settings', (request) => updateSettings(orm, parse(settingsPatchSchema, request.body)));

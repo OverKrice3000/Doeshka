@@ -45,7 +45,7 @@ function findRecipe(orm: Orm, id: number): RecipeRow {
 export const getRecipe = (orm: Orm, id: number, now: Date): Recipe =>
   toRecipe(orm, findRecipe(orm, id), listLots(orm, now).items);
 
-/** Все рецепты с наличием ингредиентов. */
+/** All recipes with ingredient availability. */
 export function listRecipes(orm: Orm, now: Date): RecipeList {
   const { today, items: activeLots } = listLots(orm, now);
   const items = orm

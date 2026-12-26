@@ -15,15 +15,15 @@ export default tseslint.config(
     rules: { '@typescript-eslint/no-unused-vars': ['error', { ignoreRestSiblings: true }] },
   },
   {
-    // core — чистая логика: без часов, базы, сети и платформенных API.
+    // core is pure logic: no clock, database, network or platform APIs.
     files: ['packages/core/src/**/*.ts'],
     ignores: ['**/*.test.ts'],
     rules: {
       'no-restricted-imports': ['error', { patterns: ['node:*', 'better-sqlite3', 'drizzle-orm', 'fastify', 'grammy'] }],
       'no-restricted-syntax': [
         'error',
-        { selector: "NewExpression[callee.name='Date'][arguments.length=0]", message: 'Текущая дата передаётся аргументом.' },
-        { selector: "CallExpression[callee.object.name='Date'][callee.property.name='now']", message: 'Текущая дата передаётся аргументом.' },
+        { selector: "NewExpression[callee.name='Date'][arguments.length=0]", message: 'Pass the current date as an argument.' },
+        { selector: "CallExpression[callee.object.name='Date'][callee.property.name='now']", message: 'Pass the current date as an argument.' },
       ],
     },
   },

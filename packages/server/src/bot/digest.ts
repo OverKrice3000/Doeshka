@@ -16,7 +16,7 @@ async function send(bot: Bot, userId: number, list: LotList): Promise<number> {
   return message.message_id;
 }
 
-/** Команда /today и кнопки под сводками. */
+/** The /today command and the buttons below digests. */
 export function registerDigest(bot: Bot, orm: Orm, now: () => Date): void {
   bot.chatType('private').command('today', async (ctx) => {
     const list = todayDigest(orm, now());
@@ -44,7 +44,7 @@ export function registerDigest(bot: Bot, orm: Orm, now: () => Date): void {
   bot.on('callback_query', (ctx) => ctx.answerCallbackQuery({ text: 'Кнопка устарела. Отправьте /today.' }));
 }
 
-/** Повторное нажатие и нажатие на уже обработанный продукт ничего не меняют, а показывают его состояние. */
+/** Pressing twice or pressing an already handled product changes nothing and shows its state. */
 function applyAction(orm: Orm, action: Action, id: number, now: Date): string {
   const { today, items } = getLots(orm, [id], now);
   const [before] = items;
@@ -65,11 +65,11 @@ async function answerAndRedraw(ctx: Context, orm: Orm, page: number, now: Date, 
   const messageId = ctx.callbackQuery?.message?.message_id;
   const list = messageId === undefined || !ctx.from ? null : findDigestLots(orm, ctx.from.id, messageId, now);
   const text = list ? answer : [answer, 'Сообщение устарело, отправьте /today.'].filter(Boolean).join('\n');
-  // Действие уже сохранено. Если нажатие долго ждало доставки, ответить на него нельзя, но сообщение обновить нужно.
+  // The action is already saved. If the press took long to arrive, it can no longer be answered, but the message still needs an update.
   await ctx.answerCallbackQuery(text ? { text } : {}).catch(ignoreBadRequest);
   if (!list) return;
   const view = renderDigest(list, page);
-  // Второе нажатие подряд рисует то же самое, и Telegram отвечает «message is not modified».
+  // A second press renders the same message, and Telegram answers "message is not modified".
   await ctx.editMessageText(view.text, { parse_mode: 'HTML', reply_markup: view.keyboard }).catch(ignoreBadRequest);
 }
 
@@ -77,7 +77,7 @@ function ignoreBadRequest(error: unknown): void {
   if (!(error instanceof GrammyError && error.error_code === 400)) throw error;
 }
 
-/** Отправляет ежедневные сводки, которым пора. Вызывается раз в минуту. */
+/** Sends the daily digests that are due. Called once a minute. */
 export function createDailySender(
   bot: Bot,
   orm: Orm,
@@ -102,14 +102,14 @@ export function createDailySender(
       const code = error instanceof GrammyError ? error.error_code : null;
       const retryAfter = error instanceof GrammyError ? error.parameters.retry_after : undefined;
       if (retryAfter !== undefined) retryAt.set(userId, now().getTime() + retryAfter * 1000);
-      // Пользователь закрыл бота или ещё не нажал /start: повторять каждую минуту бесполезно, следующая попытка завтра.
+      // The user blocked the bot or has not pressed /start yet: retrying every minute is pointless, the next attempt is tomorrow.
       const isRefused = code === 403 || code === 400;
       if (isRefused) skipDaily(orm, userId, daily.date, now());
-      log.warn({ userId, bot: describeBotError(error), retry: !isRefused }, 'Сводка не отправлена');
+      log.warn({ userId, bot: describeBotError(error), retry: !isRefused }, 'Digest not sent');
       return;
     }
     recordDaily(orm, userId, daily, messageId, now());
-    log.info({ userId, lots: daily.entries.length }, 'Сводка отправлена');
+    log.info({ userId, lots: daily.entries.length }, 'Digest sent');
   }
 
   return async () => {
@@ -117,7 +117,7 @@ export function createDailySender(
       try {
         await sendDaily(userId);
       } catch (error) {
-        log.error({ userId, err: error }, 'Ошибка подготовки сводки');
+        log.error({ userId, err: error }, 'Failed to prepare the digest');
       }
     }
   };

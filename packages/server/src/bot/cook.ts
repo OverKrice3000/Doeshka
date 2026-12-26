@@ -33,7 +33,7 @@ function renderAdvice(orm: Orm, appUrl: string, now: Date): { text: string; keyb
   };
 }
 
-/** Команда /cook и кнопка «Что приготовить» под сводкой. */
+/** The /cook command and the "Что приготовить" button below a digest. */
 export function registerCook(bot: Bot, orm: Orm, appUrl: string, now: () => Date): void {
   bot.chatType('private').command('cook', async (ctx) => {
     const view = renderAdvice(orm, appUrl, now());

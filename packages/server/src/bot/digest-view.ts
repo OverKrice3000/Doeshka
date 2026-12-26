@@ -12,7 +12,7 @@ import { InlineKeyboard } from 'grammy';
 
 export const PAGE_SIZE = 10;
 
-/** Короткие коды: в callback_data помещается не больше 64 байт. */
+/** Short codes: callback_data is limited to 64 bytes. */
 export const ACTIONS = { e: 'eaten', d: 'discarded', s: 'snooze', r: 'restore' } as const;
 type ActionCode = keyof typeof ACTIONS;
 
@@ -23,7 +23,7 @@ export const PAGE_BUTTON = /^p:(\d+)$/;
 export const escapeHtml = (text: string): string =>
   text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
-/** Что уже сделано с покупкой. null — она ждёт решения. */
+/** What has been done with the lot. null: it still needs a decision. */
 export function doneText(lot: Lot, today: IsoDate): { icon: string; text: string } | null {
   if (lot.status === 'eaten') return { icon: '✅', text: 'съедено' };
   if (lot.status === 'discarded') return { icon: '🗑', text: 'выброшено' };
@@ -50,7 +50,7 @@ function line(lot: Lot, today: IsoDate): string {
   return done ? `${done.icon} <s>${name}</s> — ${done.text}` : `• ${name} — ${deadline(lot, today)}`;
 }
 
-/** Сообщение сводки. Рисуется заново после каждого нажатия, поэтому зависит только от покупок и страницы. */
+/** The digest message. It is rendered again after every press, so it depends only on the lots and the page. */
 export function renderDigest({ today, items }: LotList, requestedPage = 0): { text: string; keyboard: InlineKeyboard } {
   const lastPage = Math.max(Math.ceil(items.length / PAGE_SIZE) - 1, 0);
   const page = Math.min(requestedPage, lastPage);
@@ -60,12 +60,12 @@ export function renderDigest({ today, items }: LotList, requestedPage = 0): { te
     lots: items.slice(start, start + PAGE_SIZE).filter((lot) => lot.state === state),
   })).filter((group) => group.lots.length > 0);
 
-  // Кнопки идут в том же порядке, что и строки текста.
+  // Buttons follow the order of the text lines.
   const visible = groups.flatMap((group) => group.lots);
   const keyboard = new InlineKeyboard();
   const data = (code: ActionCode, lot: Lot) => `${code}:${lot.id}:${page}`;
   for (const lot of visible) {
-    // Две упаковки одного продукта различаются датой.
+    // Two packages of the same product are told apart by date.
     const isRepeated = visible.some((other) => other.id !== lot.id && other.product.id === lot.product.id);
     const label = isRepeated ? `${lot.product.name}, ${formatDate(lot.hardExpiry, today)}` : lot.product.name;
     if (doneText(lot, today)) {
@@ -82,7 +82,7 @@ export function renderDigest({ today, items }: LotList, requestedPage = 0): { te
   const sections = groups.map((group) => [`<b>${group.title}</b>`, ...group.lots.map((lot) => line(lot, today))].join('\n'));
   return {
     text: [...sections, '✅ съел · 🗑 выбросил · ⏰ напомнить завтра'].join('\n\n'),
-    // Два row() подряд оставляют между собой пустой ряд.
+    // Two row() calls in a row leave an empty row between them.
     keyboard: new InlineKeyboard(keyboard.inline_keyboard.filter((row) => row.length > 0)),
   };
 }

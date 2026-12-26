@@ -42,7 +42,7 @@ export function Recipes({ recipes, onAdd, onOpen }: RecipesProps) {
       normalizeName(text).includes(needle),
     ),
   );
-  // Во время поиска советы мешают: человек уже знает, что ищет.
+  // Suggestions get in the way of a search: the user already knows what to look for.
   const advice = needle === '' ? adviseRecipes(items) : [];
   return (
     <>
@@ -100,7 +100,7 @@ export function Recipes({ recipes, onAdd, onOpen }: RecipesProps) {
   );
 }
 
-/** «есть 4 из 5» или «всё есть» */
+/** "есть 4 из 5" or "всё есть" */
 export function countText(recipe: Recipe): string {
   const { have, total } = countIngredients(recipe.ingredients);
   return have === total ? 'всё есть' : `есть ${have} из ${total}`;

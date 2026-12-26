@@ -2,7 +2,7 @@ import type { ApiError, Lot, LotCreate, LotList, Product, ProductSuggest, Settin
 import { describe, expect, it } from 'vitest';
 import { setup } from './helpers';
 
-// Сейчас 2026-12-26, 16:00 в Ереване.
+// It is 2026-12-26, 16:00 in Yerevan.
 const milk = {
   product: { name: 'Молоко', category: 'dairy' },
   note: '3,2%',
@@ -17,8 +17,8 @@ type Api = Awaited<ReturnType<typeof setup>>;
 const addMilk = async ({ call }: Api, patch: Partial<LotCreate> = {}) =>
   (await call<Lot>('POST', '/lots', { ...milk, ...patch })).body;
 
-describe('покупки', () => {
-  it('второй ввод «мол» подсказывает «Молоко» и подставляет срок', async () => {
+describe('lots', () => {
+  it('typing "мол" the second time suggests "Молоко" and fills in the expiry date', async () => {
     const api = await setup();
     await addMilk(api);
     const { body } = await api.call<ProductSuggest>('GET', `/products/suggest?q=${encodeURIComponent('мол')}`);
@@ -30,7 +30,7 @@ describe('покупки', () => {
     });
   });
 
-  it('создаётся с рассчитанным сроком', async () => {
+  it('is created with computed dates', async () => {
     const api = await setup();
     const response = await api.call<Lot>('POST', '/lots', milk);
     expect(response.status).toBe(201);
@@ -45,24 +45,24 @@ describe('покупки', () => {
     });
   });
 
-  it('то же название в другом регистре и с ё не создаёт второй продукт', async () => {
+  it('the same name in a different case or with ё does not create a second product', async () => {
     const api = await setup();
     const first = await addMilk(api, { product: { name: 'Сгущёнка' } });
     const second = await addMilk(api, { product: { name: ' сгущенка ' }, expiresOn: '2027-06-01' });
     expect(second.product.id).toBe(first.product.id);
-    // Обычный срок остаётся от первой покупки.
+    // The usual shelf life stays from the first purchase.
     expect(second.product).toMatchObject({ useCount: 2, defaultShelfDays: 10 });
     expect((await api.call<LotList>('GET', '/lots')).body.items).toHaveLength(2);
   });
 
-  it('продукт без обычного срока запоминает его при первой покупке', async () => {
+  it('a product without a usual shelf life learns it from the first purchase', async () => {
     const api = await setup();
     const { body: product } = await api.call<Product>('POST', '/products', { name: 'Кефир' });
     expect(product.defaultShelfDays).toBeNull();
     expect((await addMilk(api, { product: { id: product.id } })).product.defaultShelfDays).toBe(10);
   });
 
-  it('список отсортирован по срочности и содержит сегодняшнюю дату', async () => {
+  it('the list is sorted by urgency and contains today\'s date', async () => {
     const api = await setup();
     await addMilk(api, { product: { name: 'Рис' }, expiresOn: '2027-12-01' });
     await addMilk(api, { product: { name: 'Курица' }, expiresOn: '2026-12-28' });
@@ -71,9 +71,9 @@ describe('покупки', () => {
     expect(body.items.map((lot) => [lot.product.name, lot.state])).toEqual([['Курица', 'soon'], ['Рис', 'ok']]);
   });
 
-  it('состояние меняется со временем, день считается по Еревану', async () => {
+  it('the state changes over time, days are counted in Yerevan time', async () => {
     const api = await setup();
-    await addMilk(api, { expiresOn: '2026-12-28' }); // съесть до 27-го
+    await addMilk(api, { expiresOn: '2026-12-28' }); // use by the 27th
     const stateAt = async (time: string) => {
       api.clock.now = new Date(time);
       return (await api.call<LotList>('GET', '/lots')).body.items[0]?.state;
@@ -84,7 +84,7 @@ describe('покупки', () => {
     expect(await stateAt('2026-12-28T20:01:00Z')).toBe('expired');
   });
 
-  it('вскрытие сокращает срок, повторное не сдвигает дату, отмена возвращает', async () => {
+  it('opening shortens the date, opening again does not move it, undo restores it', async () => {
     const api = await setup();
     const lot = await addMilk(api);
     await api.call('PATCH', `/products/${lot.product.id}`, { afterOpenDays: 3 });
@@ -95,7 +95,7 @@ describe('покупки', () => {
     expect((await api.call<Lot>('PATCH', `/lots/${lot.id}`, { openedOn: null })).body.useBy).toBe('2027-01-04');
   });
 
-  it('закрытие и отмена идемпотентны, первое закрытие побеждает', async () => {
+  it('closing and restoring are idempotent, the first closing wins', async () => {
     const api = await setup();
     const { id } = await addMilk(api);
     const post = async (action: string, payload?: object) => {
@@ -111,7 +111,7 @@ describe('покупки', () => {
     expect((await api.call<LotList>('GET', '/lots')).body.items).toHaveLength(1);
   });
 
-  it('PATCH меняет только переданные поля', async () => {
+  it('PATCH changes only the given fields', async () => {
     const api = await setup();
     const lot = await addMilk(api);
     const { body } = await api.call<Lot>('PATCH', `/lots/${lot.id}`, { place: 'freezer' });
@@ -119,11 +119,11 @@ describe('покупки', () => {
   });
 
   it.each([
-    ['срок раньше покупки', { expiresOn: '2026-12-01' }, 'Срок годности раньше даты покупки'],
-    ['ноль', { quantity: 0 }, 'Количество должно быть больше нуля'],
-    ['несуществующая дата', { expiresOn: '2027-02-30' }, 'Неверная дата'],
-    ['пустое название', { product: { name: ' ' } }, null],
-  ])('отклоняет: %s', async (_name, patch, message) => {
+    ['expiry before purchase', { expiresOn: '2026-12-01' }, 'Срок годности раньше даты покупки'],
+    ['zero', { quantity: 0 }, 'Количество должно быть больше нуля'],
+    ['nonexistent date', { expiresOn: '2027-02-30' }, 'Неверная дата'],
+    ['empty name', { product: { name: ' ' } }, null],
+  ])('rejects: %s', async (_name, patch, message) => {
     const { call } = await setup();
     const { status, body } = await call<ApiError>('POST', '/lots', { ...milk, ...patch });
     expect(status).toBe(400);
@@ -132,7 +132,7 @@ describe('покупки', () => {
     expect((await call<{ items: Product[] }>('GET', '/products')).body.items).toEqual([]);
   });
 
-  it('PATCH проверяет даты вместе с уже сохранёнными', async () => {
+  it('PATCH checks dates together with the stored ones', async () => {
     const api = await setup();
     const { id } = await addMilk(api);
     expect((await api.call('PATCH', `/lots/${id}`, { expiresOn: '2026-12-20' })).status).toBe(400);
@@ -140,7 +140,7 @@ describe('покупки', () => {
     expect((await api.call('PATCH', `/lots/${id}`, { purchasedOn: '2027-02-01' })).status).toBe(400);
   });
 
-  it('несуществующая покупка или продукт — 404', async () => {
+  it('a missing lot or product gives 404', async () => {
     const { call } = await setup();
     expect((await call('PATCH', '/lots/99', { note: 'x' })).status).toBe(404);
     expect((await call('POST', '/lots/99/close', { status: 'eaten' })).status).toBe(404);
@@ -150,8 +150,8 @@ describe('покупки', () => {
   });
 });
 
-describe('справочник', () => {
-  it('название уникально без учёта регистра и ё, своё название сохранить можно', async () => {
+describe('catalog', () => {
+  it('a name is unique ignoring case and ё, a product can keep its own name', async () => {
     const { call } = await setup();
     const { body: tea } = await call<Product>('POST', '/products', { name: 'Чай зелёный' });
     await call('POST', '/products', { name: 'Кофе' });
@@ -161,14 +161,14 @@ describe('справочник', () => {
     expect((await call('PATCH', `/products/${tea.id}`, { name: 'Чай Зеленый' })).status).toBe(200);
   });
 
-  it('PATCH не сбрасывает остальные поля', async () => {
+  it('PATCH does not reset the other fields', async () => {
     const { call } = await setup();
     const { body: product } = await call<Product>('POST', '/products', { name: 'Соль', isStaple: true, bufferDays: 0 });
     const { body } = await call<Product>('PATCH', `/products/${product.id}`, { category: 'grocery' });
     expect(body).toEqual({ ...product, category: 'grocery' });
   });
 
-  it('используемый продукт удалить нельзя, даже если покупка закрыта', async () => {
+  it('a product in use cannot be deleted, even if the lot is closed', async () => {
     const api = await setup();
     const lot = await addMilk(api);
     await api.call('POST', `/lots/${lot.id}/close`, { status: 'eaten' });
@@ -178,15 +178,15 @@ describe('справочник', () => {
     expect((await api.call('DELETE', `/products/${unused.id}`)).status).toBe(404);
   });
 
-  it('без авторизации недоступен', async () => {
+  it('is not available without authorization', async () => {
     const { get } = await setup();
     expect((await get('/api/products')).statusCode).toBe(401);
     expect((await get('/api/lots')).statusCode).toBe(401);
   });
 });
 
-describe('настройки', () => {
-  it('меняются частично и сразу влияют на сроки', async () => {
+describe('settings', () => {
+  it('are updated partially and affect expiry dates immediately', async () => {
     const api = await setup();
     const milk = await addMilk(api);
     const { status, body } = await api.call<Settings>('PATCH', '/settings', { digestTime: '08:30', bufferMinDays: 3 });
@@ -201,7 +201,7 @@ describe('настройки', () => {
     [{ digestTime: '25:00' }, 'Время в формате ЧЧ:ММ'],
     [{ timezone: 'Mars/Base' }, 'Неизвестный часовой пояс'],
     [{ bufferMinDays: 20 }, 'Минимальный запас больше максимального'],
-  ])('%j отклоняются', async (patch, message) => {
+  ])('%j is rejected', async (patch, message) => {
     const api = await setup();
     const { status, body } = await api.call<ApiError>('PATCH', '/settings', patch);
     expect(status).toBe(400);

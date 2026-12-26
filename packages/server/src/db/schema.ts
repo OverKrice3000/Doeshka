@@ -2,7 +2,7 @@ import { CATEGORIES, LOT_STATUSES, PLACES, RECIPE_UNITS, UNITS, type Notificatio
 import { sql } from 'drizzle-orm';
 import { check, index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
-/** Одна строка с id = 1. */
+/** A single row with id = 1. */
 export const settings = sqliteTable(
   'settings',
   {
@@ -16,7 +16,7 @@ export const settings = sqliteTable(
   (table) => [check('settings_single_row', sql`${table.id} = 1`)],
 );
 
-/** Справочник продуктов. */
+/** Product catalog. */
 export const products = sqliteTable('products', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   name: text('name').notNull(),
@@ -32,7 +32,7 @@ export const products = sqliteTable('products', {
   lastUsedAt: text('last_used_at'),
 });
 
-/** Покупки. Две упаковки с разными сроками — две записи. */
+/** Purchases. Two packages with different dates are two rows. */
 export const lots = sqliteTable(
   'lots',
   {
@@ -54,7 +54,7 @@ export const lots = sqliteTable(
   (table) => [index('lots_status_idx').on(table.status), index('lots_product_id_idx').on(table.productId)],
 );
 
-/** О чём пользователю уже напоминали. Запись появляется только после успешной отправки. */
+/** What the user has already been reminded about. A row is added only after a successful delivery. */
 export const notifications = sqliteTable(
   'notifications',
   {
@@ -72,17 +72,17 @@ export const notifications = sqliteTable(
   ],
 );
 
-/** Отправленные сводки: по ним сообщение перерисовывается после нажатия, а планировщик не шлёт вторую за день. */
+/** Sent digests: used to render the message again after a press and to avoid a second digest on the same day. */
 export const digests = sqliteTable(
   'digests',
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
     userId: integer('user_id').notNull(),
-    /** Календарный день пользователя. */
+    /** Calendar day in the user's time zone. */
     date: text('date').notNull(),
-    /** Ежедневная или по команде /today. */
+    /** Daily, or requested with /today. */
     isDaily: integer('is_daily', { mode: 'boolean' }).notNull(),
-    /** Пусто, если в этот день сообщать было не о чем или Telegram отказал в отправке. */
+    /** Empty if there was nothing to report that day or Telegram refused the delivery. */
     messageId: integer('message_id'),
     lotIds: text('lot_ids', { mode: 'json' }).$type<number[]>().notNull(),
     sentAt: text('sent_at').notNull(),
@@ -114,7 +114,7 @@ export const recipeIngredients = sqliteTable(
     productId: integer('product_id')
       .notNull()
       .references(() => products.id, { onDelete: 'restrict' }),
-    /** Пусто — «по вкусу». */
+    /** Empty means "to taste". */
     quantity: real('quantity'),
     unit: text('unit', { enum: RECIPE_UNITS }).notNull(),
     isOptional: integer('is_optional', { mode: 'boolean' }).notNull().default(false),

@@ -15,7 +15,7 @@ export interface BotDeps {
 export function createBot(deps: BotDeps): Bot {
   const bot = new Bot(deps.token, deps.apiRoot ? { client: { apiRoot: deps.apiRoot } } : {});
 
-  // Белый список стоит первым, поэтому действует на все сообщения и нажатия.
+  // The allowlist comes first, so it applies to every message and button press.
   bot.use(async (ctx, next) => {
     if (ctx.from && deps.allowedUserIds.has(ctx.from.id)) return next();
     if (ctx.callbackQuery) {
@@ -34,13 +34,13 @@ export function createBot(deps: BotDeps): Bot {
 
   const now = deps.now ?? (() => new Date());
   registerCook(bot, deps.orm, deps.appUrl, now);
-  // Последним: здесь же ответ на неизвестные кнопки.
+  // Last, because it also answers unknown buttons.
   registerDigest(bot, deps.orm, now);
 
   return bot;
 }
 
-/** Кнопка меню слева от поля ввода и список команд. Telegram хранит их у себя, повторная установка безвредна. */
+/** The menu button next to the input field and the command list. Telegram stores them, so setting them again is harmless. */
 export async function setupMenu(bot: Bot, appUrl: string): Promise<void> {
   await bot.api.setChatMenuButton({
     menu_button: { type: 'web_app', text: 'Доешка', web_app: { url: appUrl } },

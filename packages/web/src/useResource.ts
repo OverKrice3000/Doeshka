@@ -3,12 +3,12 @@ import { RequestError } from './api';
 
 export interface Resource<T> {
   data: T | null;
-  /** Ошибка последней загрузки. Прежние данные при этом остаются. */
+  /** The last loading error. The previous data is kept. */
   error: RequestError | null;
   reload: () => Promise<void>;
 }
 
-/** Загружает данные при появлении на экране и при возвращении в приложение: их мог изменить другой человек или бот. */
+/** Loads data when the component appears and when the user returns to the app: another person or the bot may have changed it. */
 export function useResource<T>(load: () => Promise<T>): Resource<T> {
   const [state, setState] = useState<{ data: T | null; error: RequestError | null }>({ data: null, error: null });
 

@@ -1,12 +1,12 @@
 import { z } from 'zod';
 
-/** Коды ошибок, по которым интерфейс выбирает текст и действие. */
+/** Error codes the UI uses to choose a message and an action. */
 export const apiErrorCodeSchema = z.enum([
-  'unauthorized', // нет initData или подпись неверна
-  'expired', // подпись верна, но данные старше 24 часов
-  'forbidden', // пользователя нет в белом списке
+  'unauthorized', // no initData or an invalid signature
+  'expired', // valid signature, but the data is older than 24 hours
+  'forbidden', // the user is not in the allowlist
   'not_found',
-  'conflict', // название занято или продукт используется
+  'conflict', // the name is taken or the product is in use
   'bad_request',
   'internal',
 ]);

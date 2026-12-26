@@ -31,7 +31,7 @@ const daysFields = (settings: Settings): { field: DaysField; label: string; hint
 ];
 
 interface ProductFormProps {
-  /** Нет — новый продукт. */
+  /** Absent for a new product. */
   product: Product | undefined;
   settings: Settings;
   notify: Notify;

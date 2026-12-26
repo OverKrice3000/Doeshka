@@ -34,7 +34,7 @@ export const settingsSchema = settingsFields
   });
 export type Settings = z.infer<typeof settingsSchema>;
 
-/** Границы запаса сервер сверяет между собой: в PATCH может прийти только одна из них. */
+/** The server compares the margin limits with each other: a PATCH may contain only one of them. */
 export const settingsPatchSchema = settingsFields.partial();
 export type SettingsPatch = z.infer<typeof settingsPatchSchema>;
 

@@ -9,7 +9,7 @@ import * as schema from './schema';
 
 export const DB_FILE = 'doeshka.db';
 
-/** Подходит и сама база, и транзакция. */
+/** Accepts both the database and a transaction. */
 export type Orm = Pick<
   BetterSQLite3Database<typeof schema>,
   'select' | 'insert' | 'update' | 'delete' | 'transaction'
@@ -21,7 +21,7 @@ export interface Db {
   close(): void;
 }
 
-/** Открывает базу, применяет миграции и создаёт строку настроек. */
+/** Opens the database, applies migrations and creates the settings row. */
 export function openDatabase(dataDir: string, migrationsDir: string): Db {
   mkdirSync(dataDir, { recursive: true });
   const sqlite = new Database(join(dataDir, DB_FILE));

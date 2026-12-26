@@ -174,7 +174,7 @@ interface CookedSheetProps {
   onDone: (finished: Lot[]) => void;
 }
 
-/** Списывать часть упаковки приложение не умеет, поэтому спрашивает только о том, что закончилось совсем. */
+/** The app cannot use up part of a package, so it asks only about what has run out completely. */
 function CookedSheet({ lots, today, onClose, onDone }: CookedSheetProps) {
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
   const [failure, setFailure] = useState('');
@@ -192,7 +192,7 @@ function CookedSheet({ lots, today, onClose, onDone }: CookedSheetProps) {
     setBusy(true);
     setFailure('');
     try {
-      // Повторная отметка безвредна, поэтому после сбоя можно просто нажать ещё раз.
+      // Marking twice is harmless, so after a failure the user can simply press again.
       await Promise.all(finished.map((lot) => api.closeLot(lot.id, 'eaten')));
       onDone(finished);
     } catch (error) {

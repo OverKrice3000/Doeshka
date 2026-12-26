@@ -6,7 +6,7 @@ import { DB_FILE } from './index';
 const KEEP = 10;
 const NAME = /^doeshka-\d{8}T\d{9}Z\.db$/;
 
-/** Делает копию механизмом SQLite: она целая, даже если приложение сейчас пишет в базу. */
+/** Copies the database with SQLite's own backup: the copy is consistent even if the app is writing. */
 export async function backupDatabase(dataDir: string, now: Date): Promise<string | null> {
   const source = join(dataDir, DB_FILE);
   if (!existsSync(source)) return null;
@@ -27,7 +27,7 @@ export async function backupDatabase(dataDir: string, now: Date): Promise<string
   }
   renameSync(partial, target);
 
-  // Имена содержат время, поэтому сортировка по имени — это сортировка по возрасту.
+  // Names contain the time, so sorting by name is sorting by age.
   const old = readdirSync(dir).filter((name) => NAME.test(name)).sort().slice(0, -KEEP);
   for (const name of old) rmSync(join(dir, name));
   return target;

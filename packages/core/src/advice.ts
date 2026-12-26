@@ -1,6 +1,6 @@
 import type { Ingredient, Recipe } from './recipes';
 
-/** Сколько советов показывать. */
+/** How many suggestions to show. */
 export const ADVICE_COUNT = 3;
 const URGENT_DAYS = 7;
 
@@ -9,13 +9,13 @@ type AdviceRecipe = Pick<Recipe, 'title' | 'cookMinutes' | 'ingredients'>;
 export interface Advice<T> {
   recipe: T;
   score: number;
-  /** Что скоро закончится и пойдёт в дело, самое срочное — первым. */
+  /** What expires soon and would be used up, most urgent first. */
   rescued: Ingredient[];
-  /** Чего не хватает из обязательного. */
+  /** Required ingredients that are missing. */
   missing: Ingredient[];
 }
 
-/** Дней до самого близкого «съесть до». null — продукта нет или спасать его не нужно. */
+/** Days until the nearest use-by date. null: not in stock or no need to rescue it. */
 function daysLeft({ product, lots }: Ingredient): number | null {
   if (product.isStaple || lots.length === 0) return null;
   const days = Math.min(...lots.map((lot) => lot.daysLeft));
@@ -34,14 +34,14 @@ function advise<T extends AdviceRecipe>(recipe: T): Advice<T> {
   return { recipe, score: urgency * coverage ** 2, rescued: urgent.map((item) => item.ingredient), missing };
 }
 
-/** Раздел 6.3 плана: что приготовить, чтобы спасти продукты. */
+/** Plan, section 6.3: what to cook to rescue food. */
 export function adviseRecipes<T extends AdviceRecipe>(recipes: readonly T[]): Advice<T>[] {
   return recipes
     .map(advise)
     .filter((advice) => advice.score > 0)
     .sort(
       (a, b) =>
-        // Сумма дробей зависит от порядка слагаемых, поэтому почти равное считается равным.
+        // A sum of fractions depends on the order of its terms, so nearly equal counts as equal.
         (Math.abs(a.score - b.score) > 1e-9 ? b.score - a.score : 0) ||
         a.missing.length - b.missing.length ||
         (a.recipe.cookMinutes ?? Number.MAX_SAFE_INTEGER) - (b.recipe.cookMinutes ?? Number.MAX_SAFE_INTEGER) ||
@@ -50,7 +50,7 @@ export function adviseRecipes<T extends AdviceRecipe>(recipes: readonly T[]): Ad
     .slice(0, ADVICE_COUNT);
 }
 
-/** Названия стоят после двоеточия: склонять произвольные слова приложение не умеет. */
+/** Names go after a colon: the app cannot decline arbitrary Russian words. */
 export const listNames = (ingredients: readonly { product: { name: string } }[]): string =>
   ingredients.map(({ product }) => product.name.toLowerCase()).join(', ');
 

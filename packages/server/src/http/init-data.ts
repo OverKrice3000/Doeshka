@@ -12,8 +12,8 @@ export type InitDataResult =
   | { ok: false; reason: 'unauthorized' | 'expired' };
 
 /**
- * Проверка по https://core.telegram.org/bots/webapps#validating-data-received-via-the-mini-app
- * Из строки исключается только hash: signature входит в подписанные данные.
+ * Validation as described at https://core.telegram.org/bots/webapps#validating-data-received-via-the-mini-app
+ * Only hash is excluded from the string: signature is part of the signed data.
  */
 export function verifyInitData(initData: string, botToken: string, now: Date): InitDataResult {
   const params = new URLSearchParams(initData);

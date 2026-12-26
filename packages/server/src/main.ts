@@ -12,7 +12,7 @@ function readConfig(): Config {
   try {
     return loadConfig(process.env);
   } catch (error) {
-    console.error(error instanceof Error ? error.message : 'Ошибка конфигурации');
+    console.error(error instanceof Error ? error.message : 'Configuration error');
     process.exit(1);
   }
 }
@@ -35,7 +35,7 @@ let stopping = false;
 async function shutdown(signal: string): Promise<void> {
   if (stopping) return;
   stopping = true;
-  server.log.info({ signal }, 'Останавливаюсь');
+  server.log.info({ signal }, 'Shutting down');
   setTimeout(() => process.exit(1), SHUTDOWN_TIMEOUT_MS).unref();
   await Promise.all([runner?.stop(), scheduler?.stop()]);
   await server.close();
@@ -46,7 +46,7 @@ process.on('SIGTERM', (signal) => void shutdown(signal));
 process.on('SIGINT', (signal) => void shutdown(signal));
 
 await server.listen({ host: config.HOST, port: config.PORT });
-// Сигнал мог прийти, пока сервер запускался.
+// The signal may have arrived while the server was starting.
 if (!stopping) {
   const bot = createBot({
     token: config.BOT_TOKEN,

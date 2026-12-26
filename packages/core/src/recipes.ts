@@ -4,13 +4,13 @@ import { lotSchema, type Lot } from './lots';
 import { productRefSchema, productSchema, UNIT_LABELS, UNITS, type Product } from './products';
 import { formatNumber } from './text';
 
-/** Ложками отмеряют в рецептах, но не покупают. */
+/** Spoons are used in recipes, not for purchases. */
 export const RECIPE_UNITS = [...UNITS, 'tbsp', 'tsp'] as const;
 export type RecipeUnit = (typeof RECIPE_UNITS)[number];
 export const RECIPE_UNIT_LABELS: Record<RecipeUnit, string> = { ...UNIT_LABELS, tbsp: 'ст. л.', tsp: 'ч. л.' };
 
 const ingredientFields = {
-  /** null — «по вкусу». */
+  /** null means "to taste". */
   quantity: z
     .number('Введите количество числом')
     .positive('Количество должно быть больше нуля')
@@ -23,7 +23,7 @@ const ingredientFields = {
 const ingredientInputSchema = z.object({
   ...ingredientFields,
   isOptional: ingredientFields.isOptional.default(false),
-  /** Продукт — из справочника или новый. */
+  /** A catalog product or a new one. */
   product: productRefSchema,
 });
 export type IngredientInput = z.input<typeof ingredientInputSchema>;
@@ -55,7 +55,7 @@ export const recipeCreateSchema = z.object({
 });
 export type RecipeCreate = z.input<typeof recipeCreateSchema>;
 
-/** Список ингредиентов заменяется целиком. */
+/** The ingredient list is replaced as a whole. */
 export const recipePatchSchema = z.object({ ...recipeFields, ingredients: ingredientsInputSchema }).partial();
 export type RecipePatch = z.input<typeof recipePatchSchema>;
 
@@ -65,9 +65,9 @@ const ingredientSchema = z.object({
   ...ingredientFields,
   product: productSchema,
   status: z.enum(INGREDIENT_STATUSES),
-  /** Годные покупки этого продукта, самые срочные — первыми. */
+  /** Usable lots of this product, most urgent first. */
   lots: z.array(lotSchema),
-  /** В запасах лежит и просроченное. */
+  /** The stock also has an expired lot. */
   hasExpired: z.boolean(),
 });
 export type Ingredient = z.infer<typeof ingredientSchema>;
@@ -78,7 +78,7 @@ export type Recipe = z.infer<typeof recipeSchema>;
 export const recipeListSchema = z.object({ today: isoDateSchema, items: z.array(recipeSchema) });
 export type RecipeList = z.infer<typeof recipeListSchema>;
 
-/** Раздел 6.2 плана. Количество на статус не влияет: «нужно» и «есть» сравнивает человек. */
+/** Plan, section 6.2. The amount does not affect the status: comparing "needed" with "in stock" is up to the user. */
 export function ingredientStock(
   product: Pick<Product, 'id' | 'isStaple'>,
   activeLots: readonly Lot[],
@@ -94,13 +94,13 @@ export function ingredientStock(
 
 type Countable = Pick<Ingredient, 'status' | 'isOptional'>;
 
-/** Пометка «есть 4 из 5». Необязательные ингредиенты не считаются. */
+/** The "4 of 5 in stock" summary. Optional ingredients do not count. */
 export function countIngredients(ingredients: readonly Countable[]): { have: number; total: number } {
   const required = ingredients.filter((ingredient) => !ingredient.isOptional);
   return { have: required.filter((ingredient) => ingredient.status !== 'missing').length, total: required.length };
 }
 
-/** Сначала то, для чего меньше не хватает, затем по алфавиту. */
+/** Fewest missing ingredients first, then alphabetically. */
 export function compareRecipes(a: Pick<Recipe, 'title' | 'ingredients'>, b: Pick<Recipe, 'title' | 'ingredients'>): number {
   const missing = (recipe: Pick<Recipe, 'ingredients'>) => {
     const { have, total } = countIngredients(recipe.ingredients);
@@ -109,18 +109,18 @@ export function compareRecipes(a: Pick<Recipe, 'title' | 'ingredients'>, b: Pick
   return missing(a) - missing(b) || a.title.localeCompare(b.title, 'ru');
 }
 
-/** «200 г», а без количества — null. */
+/** "200 г", or null if there is no amount. */
 export const formatAmount = (quantity: number | null, unit: RecipeUnit): string | null =>
   quantity === null ? null : `${formatNumber(quantity)} ${RECIPE_UNIT_LABELS[unit]}`;
 
-/** Сколько всего в запасах: «1 л + 200 мл». Разные единицы не пересчитываются. */
+/** Total in stock: "1 л + 200 мл". Different units are not converted. */
 export function formatStock(lots: readonly Pick<Lot, 'quantity' | 'unit'>[]): string {
   const totals = new Map<RecipeUnit, number>();
   for (const { quantity, unit } of lots) totals.set(unit, (totals.get(unit) ?? 0) + quantity);
   return [...totals].map(([unit, quantity]) => formatAmount(quantity, unit)).join(' + ');
 }
 
-/** Недостающее для отправки в чат или заметки. */
+/** Missing ingredients as text for a chat or notes. */
 export function missingText(recipe: Pick<Recipe, 'title' | 'ingredients'>): string {
   const lines = recipe.ingredients
     .filter((ingredient) => ingredient.status === 'missing')

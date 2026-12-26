@@ -44,7 +44,7 @@ export async function createServer(deps: ServerDeps): Promise<FastifyInstance> {
     }
     const status = error.statusCode ?? 500;
     if (status < 500) return reply.code(status).send(apiError('bad_request', 'Неверный запрос'));
-    request.log.error({ err: error }, 'Ошибка обработки запроса');
+    request.log.error({ err: error }, 'Request failed');
     return reply.code(500).send(apiError('internal', 'Внутренняя ошибка'));
   });
 
@@ -64,7 +64,7 @@ export async function createServer(deps: ServerDeps): Promise<FastifyInstance> {
           return reply.code(401).send(apiError(result.reason, message));
         }
         if (!deps.allowedUserIds.has(result.user.id)) {
-          request.log.warn({ userId: result.user.id }, 'Отказ: пользователя нет в белом списке');
+          request.log.warn({ userId: result.user.id }, 'Access denied: the user is not in the allowlist');
           return reply.code(403).send(apiError('forbidden', 'Нет доступа'));
         }
         request.user = result.user;
@@ -72,7 +72,7 @@ export async function createServer(deps: ServerDeps): Promise<FastifyInstance> {
 
       registerRoutes(api, deps.db.orm, now);
 
-      // Без этого маршрута неизвестные адреса /api достались бы раздаче файлов, минуя проверку доступа.
+      // Without this route, unknown /api paths would reach the static file handler and bypass the access check.
       api.all('/*', (_request, reply) => reply.code(404).send(apiError('not_found', 'Не найдено')));
       done();
     },
@@ -86,12 +86,12 @@ export async function createServer(deps: ServerDeps): Promise<FastifyInstance> {
       root: webDir,
       cacheControl: false,
       setHeaders: (reply, path) => {
-        // В именах файлов из assets есть хеш, остальное проверяется при каждом открытии.
+        // File names in assets contain a hash; everything else is revalidated on every open.
         reply.header('cache-control', path.startsWith(assetsDir) ? 'public, max-age=31536000, immutable' : 'no-cache');
       },
     });
   } else {
-    app.log.warn('Фронтенд не собран, раздаётся только API');
+    app.log.warn('The frontend is not built, serving only the API');
   }
 
   return app;

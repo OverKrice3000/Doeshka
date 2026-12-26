@@ -30,7 +30,7 @@ export function Loading() {
   );
 }
 
-/** Экран целиком: показать нечего, потому что загрузка не удалась. */
+/** A full-screen message: loading failed and there is nothing to show. */
 export function LoadError({ error, onRetry }: { error: RequestError; onRetry: () => Promise<void> }) {
   const [busy, setBusy] = useState(false);
   const retry = {

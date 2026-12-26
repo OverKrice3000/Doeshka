@@ -52,7 +52,7 @@ function getLot(orm: Orm, id: number, context: Context): Lot {
   return toLot(row, context);
 }
 
-/** Покупки в любом состоянии, в порядке переданных ID. */
+/** Lots in any state, in the order of the given IDs. */
 export function getLots(orm: Orm, ids: number[], now: Date): LotList {
   const context = contextOf(orm, now);
   const rows = selectLots(orm).where(inArray(lots.id, ids)).all();
@@ -60,7 +60,7 @@ export function getLots(orm: Orm, ids: number[], now: Date): LotList {
   return { today: context.today, items };
 }
 
-/** Активные покупки, самые срочные — первыми. */
+/** Active lots, most urgent first. */
 export function listLots(orm: Orm, now: Date): LotList {
   const context = contextOf(orm, now);
   const items = selectLots(orm)
@@ -81,7 +81,7 @@ export function createLot(orm: Orm, { product: ref, ...fields }: z.output<typeof
   return orm.transaction((tx) => {
     const shelfDays = diffDays(fields.purchasedOn, fields.expiresOn);
     const product = resolveProduct(tx, ref, {});
-    // Первая покупка задаёт обычные место и единицу. Продукт мог появиться раньше неё — из рецепта или справочника.
+    // The first purchase sets the usual place and unit. The product may already exist, from a recipe or the catalog.
     const isFirst = product.useCount === 0;
     tx.update(products)
       .set({
@@ -112,7 +112,7 @@ export function updateLot(orm: Orm, id: number, patch: LotPatch, now: Date): Lot
     }
     if (Object.keys(patch).length > 0) tx.update(lots).set(patch).where(eq(lots.id, id)).run();
     const updated = getLot(tx, id, context);
-    // Срок исправили — о новом нужно напомнить заново.
+    // The date was corrected, so the new one needs its own reminder.
     if (updated.useBy !== current.useBy || updated.hardExpiry !== current.hardExpiry) {
       tx.delete(notifications).where(eq(notifications.lotId, id)).run();
     }
@@ -120,7 +120,7 @@ export function updateLot(orm: Orm, id: number, patch: LotPatch, now: Date): Lot
   });
 }
 
-/** Действия ниже идемпотентны: повторное нажатие ничего не меняет и не приводит к ошибке. */
+/** The actions below are idempotent: repeating one changes nothing and is not an error. */
 export function openLot(orm: Orm, id: number, now: Date): Lot {
   const context = contextOf(orm, now);
   const { openedOn, purchasedOn } = getLot(orm, id, context);
@@ -145,7 +145,7 @@ export function restoreLot(orm: Orm, id: number, now: Date): Lot {
   return getLot(orm, id, contextOf(orm, now));
 }
 
-/** Убирает покупку из сводок до завтра. */
+/** Hides the lot from digests until tomorrow. */
 export function snoozeLot(orm: Orm, id: number, now: Date): Lot {
   const context = contextOf(orm, now);
   orm

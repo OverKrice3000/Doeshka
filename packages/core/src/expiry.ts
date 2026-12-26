@@ -21,11 +21,11 @@ export interface ExpiryInput {
 }
 
 export interface Expiry {
-  /** «Съесть до»: с запасом. */
+  /** Use-by date, with the safety margin. */
   useBy: IsoDate;
-  /** Настоящий срок. */
+  /** Actual expiry date. */
   hardExpiry: IsoDate;
-  /** До `useBy`, может быть отрицательным. */
+  /** Until `useBy`, can be negative. */
   daysLeft: number;
   state: ExpiryState;
 }
@@ -38,7 +38,7 @@ export function bufferDays(termDays: number, productBufferDays: number | null, s
   return Math.min(Math.max(calculated, settings.bufferMinDays), settings.bufferMaxDays);
 }
 
-/** Раздел 6.1 плана. */
+/** Plan, section 6.1. */
 export function computeExpiry(input: ExpiryInput, settings: BufferSettings, today: IsoDate): Expiry {
   const buffer = bufferDays(diffDays(input.purchasedOn, input.expiresOn), input.productBufferDays, settings);
   let useBy = maxDate(addDays(input.expiresOn, -buffer), input.purchasedOn);

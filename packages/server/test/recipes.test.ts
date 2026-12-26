@@ -3,7 +3,7 @@ import { countIngredients, missingText } from '@doeshka/core';
 import { describe, expect, it } from 'vitest';
 import { setup } from './helpers';
 
-// Сейчас 2026-12-26, 16:00 в Ереване.
+// It is 2026-12-26, 16:00 in Yerevan.
 type Api = Awaited<ReturnType<typeof setup>>;
 
 const pancakes = {
@@ -36,8 +36,8 @@ const buy = async ({ call }: Api, name: string, patch: Partial<LotCreate> = {}) 
   ).body;
 const statuses = (recipe?: Recipe) => recipe?.ingredients.map((item) => [item.product.name, item.status]);
 
-describe('рецепты', () => {
-  it('создаются вместе с новыми продуктами и сохраняют порядок', async () => {
+describe('recipes', () => {
+  it('are created together with new products and keep the order', async () => {
     const api = await setup();
     const { status, body } = await api.call<Recipe>('POST', '/recipes', pancakes);
     expect(status).toBe(201);
@@ -49,12 +49,12 @@ describe('рецепты', () => {
       ['Варенье', 2, 'tbsp', true],
     ]);
     const { items } = (await api.call<{ items: Product[] }>('GET', '/products')).body;
-    // Ложками не покупают, поэтому у варенья остаётся обычная единица.
+    // Spoons are not used for purchases, so the jam keeps the default unit.
     expect(items.find((item) => item.name === 'Варенье')?.defaultUnit).toBe('pcs');
     expect((await api.call<Recipe>('GET', `/recipes/${body.id}`)).body).toEqual(body);
   });
 
-  it('наличие: купленное есть, просроченное и съеденное — нет, «всегда есть» не попадает в недостающее', async () => {
+  it('availability: purchased is in stock, expired and eaten are not, staples are never missing', async () => {
     const api = await setup();
     const recipe = await create(api);
     expect(countIngredients(recipe.ingredients)).toEqual({ have: 0, total: 3 });
@@ -82,7 +82,7 @@ describe('рецепты', () => {
     ]);
   });
 
-  it('правка меняет только переданное, список ингредиентов заменяется целиком', async () => {
+  it('an update changes only the given fields, the ingredient list is replaced as a whole', async () => {
     const api = await setup();
     const { id, ingredients } = await create(api);
     const renamed = (await api.call<Recipe>('PATCH', `/recipes/${id}`, { title: 'Блинчики', cookMinutes: null })).body;
@@ -100,7 +100,7 @@ describe('рецепты', () => {
     expect(statuses(updated)?.map(([name]) => name)).toEqual(['Мука', 'Вода']);
   });
 
-  it('ошибка в ингредиентах не оставляет следов', async () => {
+  it('an error in the ingredients leaves no traces', async () => {
     const api = await setup();
     const ingredient = { product: { name: 'Рис' }, quantity: 1, unit: 'kg' };
     const { status, body } = await api.call<ApiError>('POST', '/recipes', {
@@ -113,7 +113,7 @@ describe('рецепты', () => {
     expect((await api.call<{ items: Product[] }>('GET', '/products')).body.items).toEqual([]);
   });
 
-  it('продукт из рецепта нельзя удалить, пока рецепт есть', async () => {
+  it('a product used in a recipe cannot be deleted while the recipe exists', async () => {
     const api = await setup();
     const { id, ingredients } = await create(api);
     const path = `/products/${ingredients[1]!.product.id}`;
@@ -126,7 +126,7 @@ describe('рецепты', () => {
     expect((await api.call('DELETE', `/recipes/${id}`)).status).toBe(404);
   });
 
-  it('первая покупка продукта из рецепта задаёт его место, единицу и срок, вторая — нет', async () => {
+  it('the first purchase of a product from a recipe sets its place, unit and shelf life, the second does not', async () => {
     const api = await setup();
     await create(api);
     await buy(api, 'Молоко');

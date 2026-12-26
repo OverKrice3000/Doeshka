@@ -10,7 +10,7 @@ export type Screen =
   | { name: 'settingsForm' }
   | { name: 'product'; product?: Product };
 
-/** Сообщение внизу экрана. С undo — и кнопка «Отменить». */
+/** A message at the bottom of the screen. With undo it also has the "Отменить" button. */
 export interface Notice {
   text: string;
   undo?: () => Promise<unknown>;

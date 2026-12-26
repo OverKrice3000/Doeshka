@@ -51,7 +51,7 @@ export function createProduct(orm: Orm, input: ProductCreate): ProductRow {
     .get();
 }
 
-/** Продукт по ссылке. Нового нет в справочнике — создаёт его. */
+/** Resolves a product reference. Creates the product if it is not in the catalog. */
 export const resolveProduct = (
   orm: Orm,
   ref: ProductRef,

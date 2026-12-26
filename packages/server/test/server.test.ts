@@ -3,19 +3,19 @@ import { describe, expect, it } from 'vitest';
 import { setup, signInitData } from './helpers';
 
 describe('/health', () => {
-  it('отвечает ok без авторизации и без подробностей', async () => {
+  it('answers ok without authorization and without details', async () => {
     const { get } = await setup();
     const response = await get('/health');
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({ status: 'ok' });
   });
 
-  it('отвечает 503, если бот не работает', async () => {
+  it('answers 503 if the bot is not running', async () => {
     const { get } = await setup({ botHealthy: false });
     expect((await get('/health')).statusCode).toBe(503);
   });
 
-  it('отвечает 503, если база недоступна', async () => {
+  it('answers 503 if the database is unavailable', async () => {
     const { db, get } = await setup();
     db.close();
     expect((await get('/health')).statusCode).toBe(503);
@@ -23,21 +23,21 @@ describe('/health', () => {
 });
 
 describe('/api', () => {
-  it('пускает пользователя из белого списка', async () => {
+  it('lets in a user from the allowlist', async () => {
     const { get } = await setup();
     const response = await get('/api/settings', signInitData());
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual(DEFAULT_SETTINGS);
   });
 
-  it('отказывает постороннему с верной подписью', async () => {
+  it('refuses a stranger with a valid signature', async () => {
     const { get } = await setup();
     const response = await get('/api/settings', signInitData({ user: JSON.stringify({ id: 7, first_name: 'X' }) }));
     expect(response.statusCode).toBe(403);
     expect(response.json()).toMatchObject({ error: { code: 'forbidden' } });
   });
 
-  it('отказывает без авторизации, в том числе на неизвестных адресах', async () => {
+  it('refuses requests without authorization, including unknown paths', async () => {
     const { get } = await setup();
     expect((await get('/api/settings')).statusCode).toBe(401);
     expect((await get('/api/settings', 'hash=bad')).statusCode).toBe(401);
@@ -45,7 +45,7 @@ describe('/api', () => {
     expect((await get('/api/nope', signInitData())).statusCode).toBe(404);
   });
 
-  it('сообщает об устаревшем сеансе отдельным кодом', async () => {
+  it('reports an expired session with its own code', async () => {
     const { get } = await setup();
     const response = await get('/api/settings', signInitData({ auth_date: '1700000000' }));
     expect(response.statusCode).toBe(401);
@@ -53,8 +53,8 @@ describe('/api', () => {
   });
 });
 
-describe('фронтенд', () => {
-  it('index.html не кешируется, файлы с хешем кешируются надолго', async () => {
+describe('frontend', () => {
+  it('index.html is not cached, hashed files are cached for a long time', async () => {
     const { get } = await setup();
     const index = await get('/');
     expect(index.body).toContain('Доешка');

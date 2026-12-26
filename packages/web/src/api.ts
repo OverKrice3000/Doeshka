@@ -38,7 +38,7 @@ async function request<T>(method: Method, path: string, schema: z.ZodType<T>, pa
   let response: Response;
   let body: unknown;
   try {
-    // Адрес строится от страницы: приложение может лежать на любой подстранице.
+    // The URL is resolved against the page: the app may live under any subpath.
     response = await fetch(new URL(`api/${path}`, document.baseURI), {
       method,
       headers: {
@@ -84,7 +84,7 @@ export const api = {
   deleteRecipe: (id: number) => request('DELETE', `recipes/${id}`, z.null()),
 };
 
-/** Короткий текст для сообщения рядом с действием, которое не удалось. */
+/** A short text for the message next to an action that failed. */
 export function errorText(error: unknown): string {
   if (!(error instanceof RequestError)) return 'Что-то сломалось. Попробуйте ещё раз.';
   switch (error.code) {

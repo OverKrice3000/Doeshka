@@ -6,7 +6,7 @@ import { Field } from './Field';
 const SUGGEST_DELAY_MS = 150;
 
 interface ProductInputProps {
-  /** Поставить курсор сразу после появления. */
+  /** Focus the field as soon as it appears. */
   autoFocus?: boolean;
   name: string;
   product: Product | null;
@@ -16,7 +16,7 @@ interface ProductInputProps {
   onUnpick: () => void;
 }
 
-/** Название продукта с подсказками из справочника. */
+/** Product name with suggestions from the catalog. */
 export function ProductInput({ autoFocus = false, name, product, error, onName, onPick, onUnpick }: ProductInputProps) {
   const input = useRef<HTMLInputElement>(null);
   const [isOpen, setOpen] = useState(false);
@@ -30,7 +30,7 @@ export function ProductInput({ autoFocus = false, name, product, error, onName, 
     if (!isOpen || product) return;
     let current = true;
     const timer = setTimeout(() => {
-      // Без подсказок можно обойтись: название всё равно сохранится.
+      // The form works without suggestions: the name is saved anyway.
       api.suggest(name).then(
         (result) => current && setSuggest(result),
         () => current && setSuggest(null),
@@ -48,12 +48,12 @@ export function ProductInput({ autoFocus = false, name, product, error, onName, 
     input.current?.blur();
   };
 
-  // Полное совпадение выбирается само, даже если не нажать на подсказку.
+  // An exact match is selected automatically, even without pressing the suggestion.
   const finish = () => {
     setOpen(false);
     if (product) return;
     if (!name.trim()) return;
-    // Подсказки могли не успеть загрузиться, поэтому спрашиваем ещё раз.
+    // The suggestions may not have loaded in time, so ask again.
     api.suggest(name).then(
       ({ items }) => {
         const exact = items.find((item) => normalizeName(item.name) === normalizeName(name));
@@ -93,7 +93,7 @@ export function ProductInput({ autoFocus = false, name, product, error, onName, 
         )}
       </Field>
       {showList && (
-        // preventDefault не даёт полю потерять фокус раньше, чем сработает нажатие.
+        // preventDefault keeps the focus in the field until the press is handled.
         <ul className="suggest-list" onPointerDown={(event) => event.preventDefault()} onMouseDown={(event) => event.preventDefault()}>
           {suggest.items.map((item) => (
             <li key={item.id}>

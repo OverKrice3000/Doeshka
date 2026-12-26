@@ -8,13 +8,13 @@ export interface BotRunner {
   stop(): Promise<void>;
 }
 
-/** Держит long polling. После сбоя запускает его снова с растущей паузой, до минуты. */
+/** Keeps long polling running. After a failure restarts it with a growing delay of up to a minute. */
 export function runBot(bot: Bot, log: FastifyBaseLogger, onReady: () => Promise<void>): BotRunner {
   const abort = new AbortController();
   let healthy = false;
 
   bot.catch(({ error, ctx }) => {
-    log.error({ updateId: ctx.update.update_id, bot: describeBotError(error) }, 'Ошибка обработки сообщения');
+    log.error({ updateId: ctx.update.update_id, bot: describeBotError(error) }, 'Failed to handle an update');
   });
 
   const loop = (async () => {
@@ -25,15 +25,15 @@ export function runBot(bot: Bot, log: FastifyBaseLogger, onReady: () => Promise<
           onStart: (me) => {
             healthy = true;
             delay = 2_000;
-            log.info({ username: me.username }, 'Бот запущен');
-            // Без меню бот работает, поэтому сбой здесь его не останавливает.
+            log.info({ username: me.username }, 'Bot started');
+            // The bot works without the menu, so a failure here does not stop it.
             onReady().catch((error: unknown) => {
-              log.warn({ bot: describeBotError(error) }, 'Не удалось настроить меню бота');
+              log.warn({ bot: describeBotError(error) }, 'Failed to set up the bot menu');
             });
           },
         });
       } catch (error) {
-        log.error({ bot: describeBotError(error), retryInMs: delay }, 'Бот остановился');
+        log.error({ bot: describeBotError(error), retryInMs: delay }, 'Bot stopped');
       }
       healthy = false;
       await sleep(delay, undefined, { signal: abort.signal }).catch(() => undefined);

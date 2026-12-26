@@ -31,7 +31,7 @@ export const CATEGORY_LABELS: Record<Category, string> = {
 
 const daysSchema = z.number('Введите число дней').int('Введите целое число дней').min(0, 'Не меньше 0').max(3650, 'Слишком много дней');
 
-/** Поля, которые можно задать. Значения по умолчанию есть только у создания, иначе PATCH сбрасывал бы остальное. */
+/** Editable fields. Only creation has defaults, otherwise a PATCH would reset the other fields. */
 const productFields = {
   name: z.string().trim().min(1, 'Введите название').max(80, 'Название длиннее 80 символов'),
   category: z.enum(CATEGORIES),
@@ -55,7 +55,7 @@ export const productCreateSchema = z.object({
 });
 export type ProductCreate = z.input<typeof productCreateSchema>;
 
-/** Ссылка на продукт справочника или новый продукт, который создаётся вместе с покупкой или рецептом. */
+/** A reference to a catalog product, or a new product created together with a lot or a recipe. */
 export const productRefSchema = z.union([
   z.object({ id: z.number().int() }),
   productCreateSchema.pick({ name: true, category: true }),

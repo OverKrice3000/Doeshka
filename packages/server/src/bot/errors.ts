@@ -1,8 +1,8 @@
 import { GrammyError } from 'grammy';
 
 /**
- * В ошибках сети grammY хранит исходную ошибку, а в ней бывает адрес запроса с токеном.
- * Поэтому в лог идут только эти поля, а не объект целиком.
+ * grammY network errors keep the original error, which may contain the request URL with the token.
+ * So only these fields are logged, never the whole object.
  */
 export function describeBotError(error: unknown): Record<string, unknown> {
   if (error instanceof GrammyError) {

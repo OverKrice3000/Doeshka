@@ -29,7 +29,7 @@ interface ChoiceProps<T extends string> {
   onChange: (value: T) => void;
 }
 
-/** Выбор одного из нескольких вариантов, все видны сразу. */
+/** A choice of one of several options, all visible at once. */
 export function Choice<T extends string>({ label, options, labels, value, onChange }: ChoiceProps<T>) {
   const name = useId();
   return (
@@ -68,6 +68,6 @@ export function Select<T extends string>({ options, labels, value, onChange, ...
   );
 }
 
-/** «1,5» → 1.5, пустая или неверная строка → NaN: её отклонит проверка схемы. */
+/** "1,5" → 1.5; an empty or invalid string → NaN, which schema validation rejects. */
 export const parseNumber = (text: string): number => (text.trim() ? Number(text.trim().replace(',', '.')) : NaN);
 export const numberText = (value: number | null): string => (value === null ? '' : String(value).replace('.', ','));

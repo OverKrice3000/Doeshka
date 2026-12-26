@@ -7,7 +7,7 @@ import { openDatabase, readSettings } from '../src/db/index';
 import { settings } from '../src/db/schema';
 import { MIGRATIONS_DIR, tempDir } from './helpers';
 
-it('повторный запуск не сбрасывает настройки', () => {
+it('a second start does not reset the settings', () => {
   const dir = tempDir();
   const first = openDatabase(dir, MIGRATIONS_DIR);
   expect(readSettings(first.orm)).toEqual(DEFAULT_SETTINGS);
@@ -19,7 +19,7 @@ it('повторный запуск не сбрасывает настройки
   second.close();
 });
 
-it('бэкап открытой базы читается, хранятся 10 последних', async () => {
+it('a backup of an open database is readable, the last 10 are kept', async () => {
   const dir = tempDir();
   expect(await backupDatabase(dir, new Date())).toBeNull();
 

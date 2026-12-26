@@ -18,7 +18,7 @@ export interface DailyDigest {
   entries: { lot: Lot; kind: NotificationKind }[];
 }
 
-/** Сводка, которую пора отправить. null — ещё рано или сегодня она уже была. */
+/** The digest that is due. null: too early, or it was already sent today. */
 export function dueDaily(orm: Orm, userId: number, now: Date): DailyDigest | null {
   const { timezone, digestTime } = readSettings(orm);
   if (timeIn(timezone, now) < digestTime) return null;
@@ -30,7 +30,7 @@ export function dueDaily(orm: Orm, userId: number, now: Date): DailyDigest | nul
     .limit(1)
     .get();
   const date = todayIn(timezone, now);
-  // Дата прошлой сводки может быть и больше: после смены часового пояса «сегодня» иногда сдвигается назад.
+  // The previous digest date may be later than today: a time zone change sometimes moves "today" back.
   if (last && last.date >= date) return null;
 
   const sent = new Set(
@@ -49,7 +49,7 @@ export function dueDaily(orm: Orm, userId: number, now: Date): DailyDigest | nul
   return { date, entries };
 }
 
-/** Запоминает отправленную сводку. */
+/** Records a sent digest. */
 export function recordDaily(orm: Orm, userId: number, { date, entries }: DailyDigest, messageId: number, now: Date): void {
   const sentAt = now.toISOString();
   orm.transaction((tx) => {
@@ -62,7 +62,7 @@ export function recordDaily(orm: Orm, userId: number, { date, entries }: DailyDi
   });
 }
 
-/** Закрывает день без сообщения: сообщать не о чем или Telegram отказал. */
+/** Closes the day without a message: nothing to report, or Telegram refused. */
 export function skipDaily(orm: Orm, userId: number, date: IsoDate, now: Date): void {
   orm
     .insert(digests)
@@ -70,7 +70,7 @@ export function skipDaily(orm: Orm, userId: number, date: IsoDate, now: Date): v
     .run();
 }
 
-/** Сводка по команде. На ежедневную не влияет. */
+/** A digest requested by command. Does not affect the daily one. */
 export function todayDigest(orm: Orm, now: Date): LotList {
   const { today, items } = listLots(orm, now);
   return { today, items: selectForToday(items, today) };
@@ -83,7 +83,7 @@ export function recordManual(orm: Orm, userId: number, { today, items }: LotList
     .run();
 }
 
-/** Покупки из отправленного сообщения в их нынешнем состоянии. */
+/** Lots from a sent message in their current state. */
 export function findDigestLots(orm: Orm, userId: number, messageId: number, now: Date): LotList | null {
   const digest = orm
     .select({ lotIds: digests.lotIds })

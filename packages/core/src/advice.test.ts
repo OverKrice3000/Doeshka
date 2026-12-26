@@ -7,7 +7,7 @@ interface Options {
   isStaple?: boolean;
 }
 
-/** days: сроки годных покупок, пусто — продукта нет. */
+/** days: use-by offsets of the usable lots; empty means the product is not in stock. */
 const item = (name: string, days: number[], { isOptional = false, isStaple = false }: Options = {}) =>
   ({
     product: { name, isStaple },
@@ -19,8 +19,8 @@ const recipe = (title: string, ingredients: Ingredient[], cookMinutes: number | 
 const titles = (recipes: ReturnType<typeof recipe>[]) => adviseRecipes(recipes).map((advice) => advice.recipe.title);
 const FAR = [30];
 
-describe('что приготовить', () => {
-  it('пример из раздела 6.3', () => {
+describe('what to cook', () => {
+  it('example from section 6.3', () => {
     const a = recipe('А', [
       item('Сметана', [2]),
       item('Курица', [1]),
@@ -38,16 +38,16 @@ describe('что приготовить', () => {
     expect(missingShortText(second!.missing)).toBe('всё есть');
   });
 
-  it('берётся самая срочная покупка, просрочка запаса считается за сегодня', () => {
+  it('uses the most urgent lot and counts a passed use-by date as today', () => {
     expect(adviseRecipes([recipe('А', [item('Молоко', [6, 1])])])[0]?.score).toBeCloseTo(0.5, 10);
     expect(adviseRecipes([recipe('А', [item('Молоко', [-2])])])[0]?.score).toBe(1);
   });
 
-  it('срочное — это не больше 7 дней', () => {
+  it('urgent means 7 days or less', () => {
     expect(titles([recipe('Семь', [item('Молоко', [7])]), recipe('Восемь', [item('Молоко', [8])])])).toEqual(['Семь']);
   });
 
-  it('необязательное спасается, но на полноту не влияет, а «всегда есть» не учитывается', () => {
+  it('an optional ingredient is rescued but does not affect coverage, and a staple is ignored', () => {
     const [advice] = adviseRecipes([
       recipe('А', [
         item('Паста', FAR),
@@ -62,13 +62,13 @@ describe('что приготовить', () => {
     expect(advice?.missing).toEqual([]);
   });
 
-  it('без обязательных ингредиентов полнота равна 1', () => {
+  it('coverage is 1 without required ingredients', () => {
     expect(adviseRecipes([recipe('А', [item('Зелень', [1], { isOptional: true })])])[0]?.score).toBe(0.5);
   });
 
-  it('при равенстве выше тот, где меньше не хватает, затем тот, что быстрее', () => {
+  it('ties go to the recipe with fewer missing ingredients, then to the faster one', () => {
     const whole = (title: string, minutes: number | null) => recipe(title, [item('Молоко', [1])], minutes);
-    // 4 срочных при половине нужного: (0,5 + 0,5 + 0,5 + 0,5) × 0,25 = 0,5
+    // 4 urgent with half of the ingredients in stock: (0.5 + 0.5 + 0.5 + 0.5) × 0.25 = 0.5
     const half = recipe(
       'Половина',
       [...['А', 'Б', 'В', 'Г'].map((name) => item(name, [1])), ...['Д', 'Е', 'Ж', 'З'].map((name) => item(name, []))],
@@ -77,7 +77,7 @@ describe('что приготовить', () => {
     expect(titles([half, whole('Без времени', null), whole('Быстрый', 10)])).toEqual(['Быстрый', 'Без времени', 'Половина']);
   });
 
-  it('советов не больше трёх, а рецепты без срочного не попадают', () => {
+  it('gives at most three suggestions and skips recipes with nothing urgent', () => {
     const recipes = ['А', 'Б', 'В', 'Г'].map((title) => recipe(title, [item('Молоко', [1])]));
     expect(titles([recipe('Я', [item('Рис', FAR)]), ...recipes])).toEqual(['А', 'Б', 'В']);
   });

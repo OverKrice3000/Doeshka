@@ -18,7 +18,7 @@ const lotFields = {
 export const EXPIRES_BEFORE_PURCHASE = 'Срок годности раньше даты покупки';
 export const OPENED_BEFORE_PURCHASE = 'Вскрыто раньше, чем куплено';
 
-/** Продукт — либо из справочника, либо новый: он создаётся вместе с покупкой. */
+/** Either a product from the catalog or a new one, created together with the lot. */
 export const lotCreateSchema = z
   .object({
     ...lotFields,
@@ -28,7 +28,7 @@ export const lotCreateSchema = z
   .refine((lot) => lot.expiresOn >= lot.purchasedOn, { message: EXPIRES_BEFORE_PURCHASE, path: ['expiresOn'] });
 export type LotCreate = z.input<typeof lotCreateSchema>;
 
-/** Согласованность дат проверяет сервер: в PATCH может прийти только одна из них. */
+/** The server checks that the dates are consistent: a PATCH may contain only one of them. */
 export const lotPatchSchema = z.object({ ...lotFields, openedOn: isoDateSchema.nullable() }).partial();
 export type LotPatch = z.infer<typeof lotPatchSchema>;
 
@@ -40,7 +40,7 @@ export const lotSchema = z.object({
   ...lotFields,
   openedOn: isoDateSchema.nullable(),
   status: z.enum(LOT_STATUSES),
-  /** До этой даты продукта нет в сводках бота. */
+  /** The product is left out of bot digests until this date. */
   snoozedUntil: isoDateSchema.nullable(),
   product: productSchema,
   useBy: isoDateSchema,

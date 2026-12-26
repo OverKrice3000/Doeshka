@@ -8,7 +8,7 @@ import { closeLot, createLot, getLots, updateLot } from '../src/services/lots';
 import { updateSettings } from '../src/services/settings';
 import { setupBot } from './helpers';
 
-// Сводка в 10:00 по Еревану, это 06:00 UTC.
+// Digest at 10:00 in Yerevan, which is 06:00 UTC.
 const TODAY = '2026-12-26';
 const at = (date: string, utcTime = '06:00') => new Date(`${date}T${utcTime}:00Z`);
 
@@ -25,7 +25,7 @@ function setup(userIds = [42]) {
   const newSender = () =>
     createDailySender(bot, db.orm, new Set(userIds), log as unknown as FastifyBaseLogger, () => clock.now);
 
-  /** Срок «съесть до» наступает через daysLeft дней, настоящий — ещё через день. */
+  /** The use-by date is daysLeft days away, the actual expiry date is one day later. */
   const add = (name: string, daysLeft: number): Lot =>
     createLot(
       db.orm,
@@ -73,8 +73,8 @@ function setup(userIds = [42]) {
   return { ...env, log, newSender, tick: newSender(), add, press, command, sent, textOf, buttons, lot };
 }
 
-describe('ежедневная сводка', () => {
-  it('приходит в назначенное время один раз в день, в том числе после перезапуска', async () => {
+describe('daily digest', () => {
+  it('is sent once a day at the set time, even after a restart', async () => {
     const { clock, add, tick, newSender, sent } = setup();
     add('Молоко', 0);
     clock.now = at(TODAY, '05:59');
@@ -87,7 +87,7 @@ describe('ежедневная сводка', () => {
     expect(sent()).toHaveLength(1);
   });
 
-  it('если сервер был выключен, приходит после запуска в тот же день', async () => {
+  it('if the server was down, is sent the same day after it starts', async () => {
     const { clock, add, tick, sent } = setup();
     add('Молоко', 0);
     clock.now = at(TODAY, '15:20');
@@ -95,7 +95,7 @@ describe('ежедневная сводка', () => {
     expect(sent()).toHaveLength(1);
   });
 
-  it('собирает всё в одно сообщение по группам и экранирует разметку', async () => {
+  it('puts everything into one message by group and escapes markup', async () => {
     const { add, tick, sent, textOf, buttons } = setup();
     add('Сыр <b>', 2);
     add('Рис', 9);
@@ -119,9 +119,9 @@ describe('ежедневная сводка', () => {
     ]);
   });
 
-  it('«скоро», «завтра» и «срок вышел» приходят один раз, «сегодня» — каждый день', async () => {
+  it('"soon", "tomorrow" and "expired" are sent once, "today" every day', async () => {
     const { clock, add, tick, sent } = setup();
-    add('Молоко', 3); // съесть до 29-го, срок 30-го
+    add('Молоко', 3); // use by the 29th, expires on the 30th
     const days: string[] = [];
     for (let day = 0; day < 9; day++) {
       const date = addDays(TODAY, day);
@@ -133,7 +133,7 @@ describe('ежедневная сводка', () => {
     expect(days).toEqual(['2026-12-26', '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31']);
   });
 
-  it('без срочного молчит весь день, даже если срочное добавили позже', async () => {
+  it('stays silent all day if nothing is urgent, even if something urgent is added later', async () => {
     const { clock, add, tick, sent } = setup();
     await tick();
     add('Молоко', 0);
@@ -145,18 +145,18 @@ describe('ежедневная сводка', () => {
     expect(sent()).toHaveLength(1);
   });
 
-  it('после исправления срока напоминает заново', async () => {
+  it('reminds again after the date is corrected', async () => {
     const { db, clock, add, tick, sent } = setup();
     const milk = add('Молоко', 2);
     await tick();
     updateLot(db.orm, milk.id, { expiresOn: '2027-01-10' }, clock.now);
-    clock.now = at('2027-01-06'); // запас 3 дня, съесть до 7-го
+    clock.now = at('2027-01-06'); // margin of 3 days, use by the 7th
     updateLot(db.orm, milk.id, { expiresOn: '2027-01-11' }, clock.now);
     await tick();
     expect(sent()).toHaveLength(2);
   });
 
-  it('берёт время и пояс из настроек', async () => {
+  it('takes the time and time zone from the settings', async () => {
     const { db, clock, add, tick, sent } = setup();
     add('Молоко', 0);
     updateSettings(db.orm, { timezone: 'Europe/Berlin', digestTime: '18:30' });
@@ -168,7 +168,7 @@ describe('ежедневная сводка', () => {
     expect(sent()).toHaveLength(1);
   });
 
-  it('403 у одного не мешает остальным и не повторяется каждую минуту', async () => {
+  it('a 403 for one user does not affect the others and is not retried every minute', async () => {
     const { clock, add, tick, sent, respond, log } = setup([42, 43]);
     add('Молоко', 2);
     respond.next = ({ payload }) =>
@@ -177,14 +177,14 @@ describe('ежедневная сводка', () => {
     await tick();
     expect(sent().map((call) => call.payload.chat_id)).toEqual([42, 43]);
     expect(log.warn).toHaveBeenCalledTimes(1);
-    // Напоминание не считается отправленным и приходит на следующий день.
+    // The reminder does not count as sent and comes the next day.
     respond.next = null;
     clock.now = at('2026-12-27', '06:00');
     await tick();
     expect(sent().filter((call) => call.payload.chat_id === 42)).toHaveLength(2);
   });
 
-  it('после 429 ждёт столько, сколько просит Telegram', async () => {
+  it('after a 429 waits as long as Telegram asks', async () => {
     const { clock, add, tick, sent, respond } = setup();
     add('Молоко', 0);
     respond.next = () => ({ ok: false, error_code: 429, description: 'Too Many', parameters: { retry_after: 90 } });
@@ -199,7 +199,7 @@ describe('ежедневная сводка', () => {
     expect(sent()).toHaveLength(2);
   });
 
-  it('после сбоя Telegram пробует снова', async () => {
+  it('retries after a Telegram failure', async () => {
     const { add, tick, sent, respond } = setup();
     add('Молоко', 0);
     respond.next = () => ({ ok: false, error_code: 502, description: 'Bad Gateway' });
@@ -211,8 +211,8 @@ describe('ежедневная сводка', () => {
   });
 });
 
-describe('кнопки сводки', () => {
-  it('«Съел» убирает покупку, двойное нажатие ничего не ломает', async () => {
+describe('digest buttons', () => {
+  it('"Съел" removes the lot, a double press is harmless', async () => {
     const { add, tick, press, lot, textOf, buttons, respond } = setup();
     const milk = add('Молоко', 0);
     add('Сыр', 1);
@@ -233,7 +233,7 @@ describe('кнопки сводки', () => {
     expect(textOf('answerCallbackQuery')).toBe('Молоко: съедено');
   });
 
-  it('«Вернуть» отменяет и съеденное, и отложенное', async () => {
+  it('"Вернуть" undoes both eaten and snoozed', async () => {
     const { add, tick, press, lot, textOf } = setup();
     const milk = add('Молоко', 0);
     await tick();
@@ -247,7 +247,7 @@ describe('кнопки сводки', () => {
     expect(lot(milk.id)?.snoozedUntil).toBeNull();
   });
 
-  it('отложенное приходит завтра, даже если такое напоминание уже было', async () => {
+  it('a snoozed product comes tomorrow even if this reminder was already sent', async () => {
     const { clock, add, tick, press, sent } = setup();
     const milk = add('Молоко', 3);
     await tick();
@@ -257,7 +257,7 @@ describe('кнопки сводки', () => {
     expect(sent()).toHaveLength(2);
   });
 
-  it('у второго человека видно, что продукт уже обработан', async () => {
+  it('the second user sees that the product is already handled', async () => {
     const { db, clock, add, tick, press, textOf } = setup([42, 43]);
     const milk = add('Молоко', 0);
     await tick();
@@ -267,7 +267,7 @@ describe('кнопки сводки', () => {
     expect(textOf('editMessageText')).toContain('🗑 <s>Молоко</s> — выброшено');
   });
 
-  it('действие сохраняется, даже если на нажатие уже нельзя ответить', async () => {
+  it('the action is saved even if the press can no longer be answered', async () => {
     const { add, tick, press, lot, calls, respond } = setup();
     const milk = add('Молоко', 0);
     await tick();
@@ -280,7 +280,7 @@ describe('кнопки сводки', () => {
     expect(calls.at(-1)?.method).toBe('editMessageText');
   });
 
-  it('показывает по 10 продуктов и остаётся на странице после нажатия', async () => {
+  it('shows 10 products per page and stays on the page after a press', async () => {
     const { add, tick, press, buttons, textOf } = setup();
     const ids = Array.from({ length: 13 }, (_, index) => add(`Продукт ${index + 10}`, 0).id);
     await tick();
@@ -294,7 +294,7 @@ describe('кнопки сводки', () => {
     expect(buttons('editMessageText')).toHaveLength(5);
   });
 
-  it('две упаковки одного продукта различаются датой', async () => {
+  it('two packages of the same product are told apart by date', async () => {
     const { add, tick, buttons } = setup();
     add('Молоко', 0);
     add('Молоко', 1);
@@ -305,7 +305,7 @@ describe('кнопки сводки', () => {
     ]);
   });
 
-  it('неизвестная кнопка, сообщение и покупка получают понятный ответ', async () => {
+  it('an unknown button, message or lot gets a clear answer', async () => {
     const { add, press, lot, textOf } = setup();
     const milk = add('Молоко', 0);
     await press('x');
@@ -319,7 +319,7 @@ describe('кнопки сводки', () => {
 });
 
 describe('/today', () => {
-  it('показывает всё срочное и не мешает ежедневной сводке', async () => {
+  it('shows everything urgent and does not affect the daily digest', async () => {
     const { clock, add, tick, command, press, sent, textOf, lot } = setup();
     const milk = add('Молоко', 2);
     clock.now = at(TODAY, '05:00');
@@ -337,7 +337,7 @@ describe('/today', () => {
   });
 });
 
-describe('что приготовить', () => {
+describe('what to cook', () => {
   const addRecipe = ({ db, clock }: ReturnType<typeof setup>, title: string, names: string[], cookMinutes: number | null = null) =>
     createRecipe(
       db.orm,
@@ -357,7 +357,7 @@ describe('что приготовить', () => {
       clock.now,
     );
 
-  it('/cook показывает причину и открывает рецепт в приложении', async () => {
+  it('/cook shows the reason and opens the recipe in the app', async () => {
     const env = setup();
     env.add('Сметана', 2);
     env.add('Курица', 1);
@@ -373,7 +373,7 @@ describe('что приготовить', () => {
     ]);
   });
 
-  it('кнопка в сводке присылает советы отдельным сообщением', async () => {
+  it('the digest button sends suggestions as a separate message', async () => {
     const env = setup();
     env.add('Молоко', 0);
     addRecipe(env, 'Каша', ['Молоко']);
@@ -385,7 +385,7 @@ describe('что приготовить', () => {
     expect(env.calls.some((call) => call.method === 'editMessageText')).toBe(false);
   });
 
-  it('когда советовать нечего, объясняет почему', async () => {
+  it('explains why when there is nothing to suggest', async () => {
     const env = setup();
     env.add('Молоко', 0);
     await env.command('/cook');
@@ -399,7 +399,7 @@ describe('что приготовить', () => {
   });
 });
 
-it('планировщик не накладывает запуски и дожидается начатого', async () => {
+it('the scheduler never overlaps runs and waits for the one in progress', async () => {
   let running = 0;
   let finished = 0;
   const scheduler = startScheduler(async () => {

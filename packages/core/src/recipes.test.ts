@@ -16,23 +16,23 @@ const lot = (productId: number, state: ExpiryState, status: Lot['status'] = 'act
 const milk = { id: 1, isStaple: false };
 const salt = { id: 2, isStaple: true };
 
-describe('наличие ингредиента', () => {
+describe('ingredient availability', () => {
   it.each([
     ['ok', 'have'],
     ['soon', 'have'],
     ['today', 'have'],
     ['expired', 'missing'],
-  ] as const)('покупка в состоянии %s → %s', (state, status) => {
+  ] as const)('a lot in state %s → %s', (state, status) => {
     expect(ingredientStock(milk, [lot(1, state)])).toMatchObject({ status, hasExpired: state === 'expired' });
   });
 
-  it('без покупок не хватает, а «всегда есть дома» — нет', () => {
+  it('without lots an ingredient is missing, but a staple is not', () => {
     expect(ingredientStock(milk, [lot(3, 'ok')]).status).toBe('missing');
     expect(ingredientStock(salt, []).status).toBe('staple');
     expect(ingredientStock(salt, [lot(2, 'expired')]).status).toBe('staple');
   });
 
-  it('съеденное не считается, а годное находится рядом с просроченным', () => {
+  it('eaten lots do not count, and a usable lot is found next to an expired one', () => {
     expect(ingredientStock(milk, [lot(1, 'ok', 'eaten')]).status).toBe('missing');
     const stock = ingredientStock(milk, [lot(1, 'expired'), lot(1, 'soon')]);
     expect(stock).toMatchObject({ status: 'have', hasExpired: true });
@@ -54,21 +54,21 @@ const pilaf = {
   ],
 };
 
-it('пометка считает только обязательные', () => {
+it('the summary counts only required ingredients', () => {
   expect(countIngredients(pilaf.ingredients)).toEqual({ have: 2, total: 4 });
 });
 
-it('недостающее текстом', () => {
+it('missing ingredients as text', () => {
   expect(missingText(pilaf)).toBe('Купить для «Плов»:\n— Рис, 0,3 кг\n— Зира\n— Барбарис, 1 ст. л. (по желанию)');
 });
 
-it('первыми идут рецепты, для которых меньше не хватает', () => {
+it('recipes with fewer missing ingredients come first', () => {
   const tea = { title: 'Чай', ingredients: [ingredient('Чай', 'have')] };
   const omelette = { title: 'Омлет', ingredients: [ingredient('Яйца', 'have')] };
   expect([pilaf, tea, omelette].sort(compareRecipes).map((recipe) => recipe.title)).toEqual(['Омлет', 'Чай', 'Плов']);
 });
 
-it('запасы складываются по единицам', () => {
+it('stock is summed per unit', () => {
   const lots = [
     { quantity: 0.1, unit: 'l' },
     { quantity: 0.2, unit: 'l' },
@@ -77,7 +77,7 @@ it('запасы складываются по единицам', () => {
   expect(formatStock(lots)).toBe('0,3 л + 200 мл');
 });
 
-it('рецепту нужны название, ингредиент и ссылка http', () => {
+it('a recipe needs a title, an ingredient and an http link', () => {
   const input = { title: 'Чай', ingredients: [{ product: { name: 'Чай' }, quantity: null, unit: 'tsp' }] };
   expect(recipeCreateSchema.safeParse(input).success).toBe(true);
   expect(recipeCreateSchema.safeParse({ ...input, ingredients: [] }).success).toBe(false);

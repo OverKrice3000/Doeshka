@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useBackButton } from '../telegram';
 
-/** Меню снизу экрана. Закрывается нажатием мимо него, клавишей Esc и кнопкой. */
+/** A bottom sheet menu. Closes on a press outside, on Esc and with its button. */
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useBackButton(onClose);

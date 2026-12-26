@@ -35,7 +35,7 @@ export function tempDir(): string {
   return dir;
 }
 
-/** Сервер на временной базе. Часы можно переставить через clock.now. */
+/** A server with a temporary database. Set the clock through clock.now. */
 export async function setup({ botHealthy = true } = {}) {
   const dir = tempDir();
   const webDir = join(dir, 'web');
@@ -61,7 +61,7 @@ export async function setup({ botHealthy = true } = {}) {
   const get = (url: string, initData?: string) =>
     app.inject({ url, headers: initData === undefined ? {} : { authorization: `tma ${initData}` } });
 
-  /** Запрос от разрешённого пользователя. */
+  /** A request from an allowed user. */
   async function call<T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, payload?: object) {
     const authorization = `tma ${signInitData({ auth_date: String(Math.floor(clock.now.getTime() / 1000)) })}`;
     const response = await app.inject({
@@ -80,7 +80,7 @@ export interface BotCall {
   payload: Record<string, unknown>;
 }
 
-/** Бот с поддельным Telegram. Ответ на следующие запросы можно подменить через respond.next. */
+/** A bot with a fake Telegram. Override the answer to the next requests through respond.next. */
 export function setupBot() {
   const db = openDatabase(join(tempDir(), 'data'), MIGRATIONS_DIR);
   onTestFinished(() => {

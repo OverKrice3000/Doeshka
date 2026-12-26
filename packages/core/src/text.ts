@@ -1,10 +1,10 @@
 import { diffDays, type IsoDate } from './dates';
 
-/** SQLite не умеет сравнивать кириллицу без учёта регистра, поэтому поиск идёт по этой форме. */
+/** SQLite cannot compare Cyrillic case-insensitively, so search uses this form. */
 export const normalizeName = (name: string): string =>
   name.normalize('NFC').toLowerCase().replaceAll('ё', 'е').trim().replace(/\s+/g, ' ');
 
-/** plural(5, ['день', 'дня', 'дней']) → «дней» */
+/** plural(5, ['день', 'дня', 'дней']) → "дней" */
 export function plural(count: number, [one, few, many]: readonly [string, string, string]): string {
   const n = Math.abs(count);
   const last = n % 10;
@@ -14,12 +14,12 @@ export function plural(count: number, [one, few, many]: readonly [string, string
   return many;
 }
 
-/** 1.5 → «1,5». Округляет до тысячных, чтобы сумма 0,1 и 0,2 не превратилась в 0,30000000000000004. */
+/** 1.5 → "1,5". Rounds to thousandths so that 0.1 + 0.2 does not become 0,30000000000000004. */
 export const formatNumber = (value: number): string => String(Math.round(value * 1000) / 1000).replace('.', ',');
 
 export const formatDays = (count: number): string => `${count} ${plural(count, ['день', 'дня', 'дней'])}`;
 
-/** 90 → «1 ч 30 мин» */
+/** 90 → "1 ч 30 мин" */
 export function formatMinutes(minutes: number): string {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
@@ -28,7 +28,7 @@ export function formatMinutes(minutes: number): string {
 
 const MONTHS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
 
-/** Год нужен, только если дата далеко: 1 января в конце декабря понятно и без него. */
+/** The year is needed only for distant dates: January 1 is clear without it in late December. */
 export function formatDate(date: IsoDate, today: IsoDate): string {
   const [year, month, day] = date.split('-');
   const text = `${Number(day)} ${MONTHS[Number(month) - 1]}`;

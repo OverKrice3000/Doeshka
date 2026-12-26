@@ -1,34 +1,35 @@
-# Доешка
+# Doeshka
 
-Telegram-бот и Mini App. Требования, алгоритмы и этапы — в `PLAN.md`. После каждого этапа — проверки и остановка. Если решение расходится с планом, объясни причину и обнови `PLAN.md`.
+A Telegram bot and Mini App. Requirements, algorithms and stages are in `PLAN.md`. After each stage, run the checks and stop. If a decision differs from the plan, explain why and update `PLAN.md`.
 
-## Команды
+## Commands
 
-- `npm run check` — линтер, типы, тесты. Запускать перед завершением работы.
-- `npm run build` — сборка.
-- `npm run db:generate` — миграция после правки `packages/server/src/db/schema.ts`.
+- `npm run check` — linter, types, tests. Run it before finishing any work.
+- `npm run build` — build.
+- `npm run db:generate` — create a migration after a change in `packages/server/src/db/schema.ts`.
 
-## Устройство
+## Architecture
 
-- `packages/core` — чистая логика и схемы Zod. Без базы, сети и часов: текущая дата передаётся аргументом (проверяет ESLint).
-- `packages/server` — Fastify, бот, база. Один процесс. `packages/web` — Mini App.
-- Приложение живёт на подстранице `https://example.com/doeshka/`. nginx срезает префикс, поэтому сервер отвечает от корня, а фронтенд использует только относительные пути. Адрес API строить от `document.baseURI`. Маршрутизацию через путь или hash не вводить: hash занят данными Telegram. Единственный параметр адреса — `?recipe=<id>`, с ним рецепт открывает кнопка бота.
-- Домен общий с другими приложениями: `initData` в `localStorage` и cookies не сохранять, ключам давать префикс `doeshka:`.
-- Все маршруты под `/api` регистрируются внутри плагина с проверкой `initData` в `packages/server/src/http/server.ts`.
+- `packages/core` — pure logic and Zod schemas. No database, network or clock: the current date is passed as an argument (enforced by ESLint).
+- `packages/server` — Fastify, bot, database. A single process. `packages/web` — Mini App.
+- The app lives under a subpath, `https://example.com/doeshka/`. nginx strips the prefix, so the server responds from the root, and the frontend uses only relative paths. Build API URLs from `document.baseURI`. Do not add path or hash routing: the hash is used by Telegram data. The only URL parameter is `?recipe=<id>`, which the bot button uses to open a recipe.
+- The domain is shared with other apps: never store `initData` in `localStorage` or cookies, and prefix keys with `doeshka:`.
+- All routes under `/api` are registered inside the plugin that checks `initData`, in `packages/server/src/http/server.ts`.
 
-## Соглашения
+## Conventions
 
-- Тексты интерфейса и бота — на русском, с правильными формами: «1 день», «2 дня», «5 дней».
-- Календарные даты — строки `YYYY-MM-DD`, моменты времени — UTC.
-- Миграции только добавляют поля и таблицы, иначе откат образа не сработает. Готовые миграции не править.
-- Ошибки grammY писать в лог через `describeBotError`: в исходных объектах бывает адрес с токеном.
-- Установочные скрипты npm отключены в `.npmrc`. TypeScript — 6.0.x, пока `typescript-eslint` не поддерживает 7.x.
+- The project is in English: documentation, comments, test names, logs, script output and commit messages.
+- UI and bot texts are in Russian, with correct plural forms: «1 день», «2 дня», «5 дней». This includes API error messages, because the app shows them to the user.
+- Calendar dates are `YYYY-MM-DD` strings, timestamps are in UTC.
+- Migrations only add columns and tables, otherwise rolling back the image would not work. Do not edit existing migrations.
+- Log grammY errors through `describeBotError`: the original objects may contain a URL with the token.
+- npm install scripts are disabled in `.npmrc`. TypeScript stays at 6.0.x until `typescript-eslint` supports 7.x.
 
-## Запреты
+## Prohibited
 
-- Свой Caddy, nginx или Traefik не добавлять. Порты 80 и 443 не занимать, приложение слушает только `127.0.0.1:${APP_PORT}`.
-- Деплой не меняет конфигурацию прокси и не трогает чужие контейнеры, сети и файлы. Глобальные команды вроде `docker system prune` запрещены.
-- Пользователь `deploy` на сервере общий для всех проектов: его `~/.ssh` и `~/.docker` деплой не меняет.
-- На сервере Доешка работает в rootless Docker пользователя `deploy`. Не требовать для него группу `docker` или `sudo`: это права root.
-- К серверу самостоятельно не подключаться.
-- Токены и ключи не просить в чате, не писать в код, логи и коммиты.
+- Do not add a separate Caddy, nginx or Traefik. Do not use ports 80 and 443; the app listens only on `127.0.0.1:${APP_PORT}`.
+- A deploy does not change the proxy configuration and does not touch other projects' containers, networks and files. Global commands such as `docker system prune` are forbidden.
+- The `deploy` user on the server is shared by all projects: a deploy does not change its `~/.ssh` and `~/.docker`.
+- On the server Doeshka runs in the rootless Docker of the `deploy` user. Do not require the `docker` group or `sudo` for it: they give root access.
+- Do not connect to the server yourself.
+- Do not ask for tokens and keys in chat, and do not write them to code, logs or commits.

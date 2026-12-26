@@ -40,11 +40,11 @@ const emptyRow = (key: number): Row => ({
 
 const isBlank = (row: Row) => !row.product && !row.name.trim() && !row.quantity.trim();
 const optionalNumber = (text: string) => (text.trim() ? parseNumber(text) : null);
-/** Адрес часто копируют без «https://». */
+/** Links are often copied without "https://". */
 const toUrl = (text: string) => (/^[a-z]+:/i.test(text) ? text : `https://${text}`);
 
 interface RecipeFormProps {
-  /** Нет — новый рецепт. */
+  /** Absent for a new recipe. */
   recipe: Recipe | undefined;
   notify: Notify;
   onSaved: (id: number) => Promise<void>;
@@ -71,7 +71,7 @@ export function RecipeForm({ recipe, notify, onSaved, onDeleted, onClose }: Reci
         isOptional,
       })) ?? [emptyRow(0)],
   );
-  // Курсор ставится только в строку, которую добавили кнопкой.
+  // Only a row added with the button gets focus.
   const [addedKey, setAddedKey] = useState<number | null>(null);
   const [initial] = useState(() => JSON.stringify([fields, rows]));
   const [errors, setErrors] = useState<Partial<Record<string, string>>>({});
@@ -99,7 +99,7 @@ export function RecipeForm({ recipe, notify, onSaved, onDeleted, onClose }: Reci
     try {
       await action();
     } catch (error) {
-      // Форма остаётся на экране со всеми введёнными данными.
+      // The form stays on screen with everything the user entered.
       setFailure(errorText(error));
       setBusy(false);
     }

@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent } from 'react';
 
-/** Используемая часть https://core.telegram.org/bots/webapps */
+/** The part of https://core.telegram.org/bots/webapps that the app uses */
 interface TelegramWebApp {
   initData: string;
   colorScheme: 'light' | 'dark';
@@ -24,10 +24,10 @@ declare global {
   }
 }
 
-/** Скрипт Telegram загружается и в обычном браузере, но initData там пустая. */
+/** The Telegram script also loads in a regular browser, but initData is empty there. */
 export const webApp = window.Telegram?.WebApp.initData ? window.Telegram.WebApp : null;
 
-/** Передаёт тему Telegram в стили и следит за её сменой. Цвета темы скрипт Telegram обновляет сам. */
+/** Passes the Telegram theme to the styles and follows its changes. The Telegram script updates the theme colors itself. */
 export function followTheme(): void {
   if (!webApp) return;
   const apply = () => {
@@ -41,8 +41,8 @@ const backHandlers: (() => void)[] = [];
 webApp?.BackButton.onClick(() => backHandlers.at(-1)?.());
 
 /**
- * Показывает кнопку «Назад» в шапке Telegram, пока компонент на экране.
- * Нажатие получает последний появившийся: открытое меню закрывается раньше формы под ним.
+ * Shows the "Back" button in the Telegram header while the component is on screen.
+ * The most recently mounted component gets the press: an open menu closes before the form below it.
  */
 export function useBackButton(onBack: () => void): void {
   const handle = useEffectEvent(onBack);
@@ -57,7 +57,7 @@ export function useBackButton(onBack: () => void): void {
   }, []);
 }
 
-/** Пока есть несохранённое, Telegram переспрашивает перед закрытием приложения. */
+/** While there are unsaved changes, Telegram asks for confirmation before closing the app. */
 export function useClosingConfirmation(isNeeded: boolean): void {
   useEffect(() => {
     if (!isNeeded) return;
