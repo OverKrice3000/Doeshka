@@ -1,4 +1,14 @@
-import { countIngredients, formatMinutes, normalizeName, type Recipe, type RecipeList } from '@doeshka/core';
+import {
+  adviseRecipes,
+  countIngredients,
+  formatMinutes,
+  missingShortText,
+  normalizeName,
+  rescuedText,
+  type Advice,
+  type Recipe,
+  type RecipeList,
+} from '@doeshka/core';
 import { useState } from 'react';
 import { LoadError, Loading, Message } from '../ui/Message';
 import type { Resource } from '../useResource';
@@ -32,6 +42,8 @@ export function Recipes({ recipes, onAdd, onOpen }: RecipesProps) {
       normalizeName(text).includes(needle),
     ),
   );
+  // Во время поиска советы мешают: человек уже знает, что ищет.
+  const advice = needle === '' ? adviseRecipes(items) : [];
   return (
     <>
       <h1>Рецепты</h1>
@@ -51,6 +63,21 @@ export function Recipes({ recipes, onAdd, onOpen }: RecipesProps) {
         value={query}
         onChange={(event) => setQuery(event.target.value)}
       />
+      {advice.length > 0 && (
+        <section className="group today advice">
+          <h2>Спасаем продукты</h2>
+          <ul className="list">
+            {advice.map((item) => (
+              <li key={item.recipe.id}>
+                <button type="button" className="row" onClick={() => onOpen(item.recipe.id)}>
+                  <AdviceSummary advice={item} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {advice.length > 0 && <h2 className="list-title">Все рецепты</h2>}
       {found.length > 0 ? (
         <ul className="list">
           {found.map((recipe) => (
@@ -79,6 +106,19 @@ export function countText(recipe: Recipe): string {
   return have === total ? 'всё есть' : `есть ${have} из ${total}`;
 }
 
+function AdviceSummary({ advice }: { advice: Advice<Recipe> }) {
+  const { recipe, missing } = advice;
+  return (
+    <>
+      <span className="row-title">{recipe.title}</span>
+      <span className="row-date">{rescuedText(advice)}</span>
+      <span className="row-details">
+        {[missingShortText(missing), recipe.cookMinutes !== null && formatMinutes(recipe.cookMinutes)].filter(Boolean).join(' · ')}
+      </span>
+    </>
+  );
+}
+
 function RecipeSummary({ recipe }: { recipe: Recipe }) {
   const missing = recipe.ingredients.filter((item) => item.status === 'missing' && !item.isOptional);
   return (
@@ -88,7 +128,7 @@ function RecipeSummary({ recipe }: { recipe: Recipe }) {
         {[countText(recipe), recipe.cookMinutes !== null && formatMinutes(recipe.cookMinutes)].filter(Boolean).join(' · ')}
       </span>
       {missing.length > 0 && (
-        <span className="row-details">не хватает: {missing.map((item) => item.product.name.toLowerCase()).join(', ')}</span>
+        <span className="row-details">{missingShortText(missing)}</span>
       )}
     </>
   );

@@ -1,5 +1,6 @@
 import { Bot, InlineKeyboard } from 'grammy';
 import type { Orm } from '../db/index';
+import { registerCook } from './cook';
 import { registerDigest } from './digest';
 
 export interface BotDeps {
@@ -31,7 +32,10 @@ export function createBot(deps: BotDeps): Bot {
     ),
   );
 
-  registerDigest(bot, deps.orm, deps.now ?? (() => new Date()));
+  const now = deps.now ?? (() => new Date());
+  registerCook(bot, deps.orm, deps.appUrl, now);
+  // Последним: здесь же ответ на неизвестные кнопки.
+  registerDigest(bot, deps.orm, now);
 
   return bot;
 }
@@ -43,6 +47,7 @@ export async function setupMenu(bot: Bot, appUrl: string): Promise<void> {
   });
   await bot.api.setMyCommands([
     { command: 'today', description: 'Что пора съесть' },
+    { command: 'cook', description: 'Что приготовить' },
     { command: 'start', description: 'Открыть Доешку' },
   ]);
 }

@@ -572,6 +572,17 @@ textarea[aria-invalid='true'] {
 
 /* Рецепты */
 
+.advice {
+  margin-top: 16px;
+}
+
+.list-title {
+  margin: 0 4px 8px;
+  color: var(--hint);
+  font-size: 15px;
+  font-weight: 600;
+}
+
 .meta {
   margin: -8px 0 20px;
   color: var(--hint);

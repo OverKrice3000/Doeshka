@@ -33,8 +33,14 @@ function Session() {
   return <Loading />;
 }
 
+/** Кнопка бота открывает приложение сразу на рецепте: `…/doeshka/?recipe=5`. */
+function initialScreen(): Screen {
+  const id = Number(new URLSearchParams(location.search).get('recipe'));
+  return Number.isInteger(id) && id > 0 ? { name: 'recipe', id } : { name: 'stock' };
+}
+
 function Main({ settings, onSettingsSaved }: { settings: Settings; onSettingsSaved: () => Promise<void> }) {
-  const [screen, setScreen] = useState<Screen>({ name: 'stock' });
+  const [screen, setScreen] = useState<Screen>(initialScreen);
   const scrollTops = useRef<Partial<Record<Screen['name'], number>>>({});
   const [notice, setNotice] = useState<Notice | null>(null);
   const lots = useResource(api.lots);

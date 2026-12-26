@@ -17,9 +17,10 @@ export const ACTIONS = { e: 'eaten', d: 'discarded', s: 'snooze', r: 'restore' }
 type ActionCode = keyof typeof ACTIONS;
 
 export const LOT_BUTTON = /^([edsr]):(\d+):(\d+)$/;
+export const COOK_BUTTON = 'c';
 export const PAGE_BUTTON = /^p:(\d+)$/;
 
-const escapeHtml = (text: string): string =>
+export const escapeHtml = (text: string): string =>
   text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
 /** Что уже сделано с покупкой. null — она ждёт решения. */
@@ -76,11 +77,12 @@ export function renderDigest({ today, items }: LotList, requestedPage = 0): { te
   if (page > 0) keyboard.text('← Назад', `p:${page - 1}`);
   const rest = items.length - start - PAGE_SIZE;
   if (rest > 0) keyboard.text(`Ещё ${rest}`, `p:${page + 1}`);
+  keyboard.row().text('🍳 Что приготовить', COOK_BUTTON);
 
   const sections = groups.map((group) => [`<b>${group.title}</b>`, ...group.lots.map((lot) => line(lot, today))].join('\n'));
   return {
     text: [...sections, '✅ съел · 🗑 выбросил · ⏰ напомнить завтра'].join('\n\n'),
-    // row() оставляет после себя пустой ряд.
+    // Два row() подряд оставляют между собой пустой ряд.
     keyboard: new InlineKeyboard(keyboard.inline_keyboard.filter((row) => row.length > 0)),
   };
 }

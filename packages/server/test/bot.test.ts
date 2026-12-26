@@ -54,7 +54,7 @@ describe('бот', () => {
         method: 'setChatMenuButton',
         payload: { menu_button: { type: 'web_app', text: 'Доешка', web_app: { url: APP_URL } } },
       },
-      { method: 'setMyCommands', payload: { commands: [{ command: 'today' }, { command: 'start' }] } },
+      { method: 'setMyCommands', payload: { commands: [{ command: 'today' }, { command: 'cook' }, { command: 'start' }] } },
     ]);
   });
 

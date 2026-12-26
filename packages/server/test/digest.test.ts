@@ -3,6 +3,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import { describe, expect, it, vi } from 'vitest';
 import { createDailySender } from '../src/bot/digest';
 import { startScheduler } from '../src/bot/scheduler';
+import { createRecipe } from '../src/services/recipes';
 import { closeLot, createLot, getLots, updateLot } from '../src/services/lots';
 import { updateSettings } from '../src/services/settings';
 import { setupBot } from './helpers';
@@ -110,6 +111,7 @@ describe('ежедневная сводка', () => {
         '✅ съел · 🗑 выбросил · ⏰ напомнить завтра',
       ].join('\n\n'),
     );
+    expect(buttons('sendMessage').at(-1)).toEqual([{ text: '🍳 Что приготовить', callback_data: 'c' }]);
     expect(buttons('sendMessage')[1]).toEqual([
       { text: '✅ Молоко', callback_data: `e:${milk.id}:0` },
       { text: '🗑', callback_data: `d:${milk.id}:0` },
@@ -282,14 +284,14 @@ describe('кнопки сводки', () => {
     const { add, tick, press, buttons, textOf } = setup();
     const ids = Array.from({ length: 13 }, (_, index) => add(`Продукт ${index + 10}`, 0).id);
     await tick();
-    expect(buttons('sendMessage')).toHaveLength(11);
-    expect(buttons('sendMessage').at(-1)).toEqual([{ text: 'Ещё 3', callback_data: 'p:1' }]);
+    expect(buttons('sendMessage')).toHaveLength(12);
+    expect(buttons('sendMessage').at(-2)).toEqual([{ text: 'Ещё 3', callback_data: 'p:1' }]);
     await press('p:1');
-    expect(buttons('editMessageText')).toHaveLength(4);
-    expect(buttons('editMessageText').at(-1)).toEqual([{ text: '← Назад', callback_data: 'p:0' }]);
+    expect(buttons('editMessageText')).toHaveLength(5);
+    expect(buttons('editMessageText').at(-2)).toEqual([{ text: '← Назад', callback_data: 'p:0' }]);
     await press(`e:${ids[12]}:1`);
     expect(textOf('editMessageText')).toContain('✅ <s>Продукт 22</s>');
-    expect(buttons('editMessageText')).toHaveLength(4);
+    expect(buttons('editMessageText')).toHaveLength(5);
   });
 
   it('две упаковки одного продукта различаются датой', async () => {
@@ -297,7 +299,10 @@ describe('кнопки сводки', () => {
     add('Молоко', 0);
     add('Молоко', 1);
     await tick();
-    expect(buttons('sendMessage').map((row) => row[0]?.text)).toEqual(['✅ Молоко, 27 дек', '✅ Молоко, 28 дек']);
+    expect(buttons('sendMessage').slice(0, 2).map((row) => row[0]?.text)).toEqual([
+      '✅ Молоко, 27 дек',
+      '✅ Молоко, 28 дек',
+    ]);
   });
 
   it('неизвестная кнопка, сообщение и покупка получают понятный ответ', async () => {
@@ -329,6 +334,68 @@ describe('/today', () => {
     expect(lot(milk.id)?.status).toBe('eaten');
     await command('/today');
     expect(textOf('sendMessage')).toBe('Сегодня ничего срочного.');
+  });
+});
+
+describe('что приготовить', () => {
+  const addRecipe = ({ db, clock }: ReturnType<typeof setup>, title: string, names: string[], cookMinutes: number | null = null) =>
+    createRecipe(
+      db.orm,
+      {
+        title,
+        instructions: '',
+        servings: null,
+        cookMinutes,
+        sourceUrl: null,
+        ingredients: names.map((name) => ({
+          product: { name, category: 'other' as const },
+          quantity: null,
+          unit: 'pcs' as const,
+          isOptional: false,
+        })),
+      },
+      clock.now,
+    );
+
+  it('/cook показывает причину и открывает рецепт в приложении', async () => {
+    const env = setup();
+    env.add('Сметана', 2);
+    env.add('Курица', 1);
+    env.add('Творог', -3);
+    const { id } = addRecipe(env, 'Курица <в> сметане', ['Сметана', 'Курица', 'Рис'], 75);
+    addRecipe(env, 'Сырники', ['Творог']);
+    await env.command('/cook');
+    expect(env.textOf('sendMessage')).toBe(
+      '<b>Что приготовить</b>\n\n1. <b>Курица &lt;в&gt; сметане</b>, 1 ч 15 мин\nСпасёт: курица, сметана\nНе хватает: рис',
+    );
+    expect(env.buttons('sendMessage')).toEqual([
+      [{ text: 'Курица <в> сметане', web_app: { url: `https://example.test/doeshka/?recipe=${id}` } }],
+    ]);
+  });
+
+  it('кнопка в сводке присылает советы отдельным сообщением', async () => {
+    const env = setup();
+    env.add('Молоко', 0);
+    addRecipe(env, 'Каша', ['Молоко']);
+    await env.tick();
+    await env.press('c');
+    expect(env.sent()).toHaveLength(2);
+    expect(env.textOf('sendMessage')).toContain('Спасёт: молоко\nВсё есть');
+    expect(env.calls.at(-1)?.method).toBe('answerCallbackQuery');
+    expect(env.calls.some((call) => call.method === 'editMessageText')).toBe(false);
+  });
+
+  it('когда советовать нечего, объясняет почему', async () => {
+    const env = setup();
+    env.add('Молоко', 0);
+    await env.command('/cook');
+    expect(env.textOf('sendMessage')).toContain('Рецептов пока нет');
+    addRecipe(env, 'Плов', ['Рис']);
+    await env.command('/cook');
+    expect(env.textOf('sendMessage')).toContain('нет таких');
+    await env.press('c');
+    expect(env.sent()).toHaveLength(2);
+    expect(env.textOf('answerCallbackQuery')).toContain('нет таких');
   });
 });
 
