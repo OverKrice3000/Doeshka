@@ -7,6 +7,9 @@ interface TelegramWebApp {
   ready(): void;
   expand(): void;
   close(): void;
+  openLink(url: string): void;
+  enableClosingConfirmation(): void;
+  disableClosingConfirmation(): void;
   onEvent(event: 'themeChanged', callback: () => void): void;
   BackButton: {
     show(): void;
@@ -52,4 +55,13 @@ export function useBackButton(onBack: () => void): void {
       if (backHandlers.length === 0) webApp?.BackButton.hide();
     };
   }, []);
+}
+
+/** Пока есть несохранённое, Telegram переспрашивает перед закрытием приложения. */
+export function useClosingConfirmation(isNeeded: boolean): void {
+  useEffect(() => {
+    if (!isNeeded) return;
+    webApp?.enableClosingConfirmation();
+    return () => webApp?.disableClosingConfirmation();
+  }, [isNeeded]);
 }

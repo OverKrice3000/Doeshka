@@ -4,6 +4,7 @@ export * from './digest';
 export * from './expiry';
 export * from './lots';
 export * from './products';
+export * from './recipes';
 export * from './settings';
 export * from './suggest';
 export * from './text';

@@ -5,6 +5,8 @@ import {
   productListSchema,
   productSchema,
   productSuggestSchema,
+  recipeListSchema,
+  recipeSchema,
   settingsSchema,
   type ApiErrorCode,
   type LotClose,
@@ -12,6 +14,8 @@ import {
   type LotPatch,
   type ProductCreate,
   type ProductPatch,
+  type RecipeCreate,
+  type RecipePatch,
   type SettingsPatch,
 } from '@doeshka/core';
 import { z } from 'zod';
@@ -73,6 +77,11 @@ export const api = {
   openLot: (id: number) => request('POST', `lots/${id}/open`, lotSchema),
   closeLot: (id: number, status: LotClose['status']) => request('POST', `lots/${id}/close`, lotSchema, { status }),
   restoreLot: (id: number) => request('POST', `lots/${id}/restore`, lotSchema),
+
+  recipes: () => request('GET', 'recipes', recipeListSchema),
+  createRecipe: (recipe: RecipeCreate) => request('POST', 'recipes', recipeSchema, recipe),
+  updateRecipe: (id: number, patch: RecipePatch) => request('PATCH', `recipes/${id}`, recipeSchema, patch),
+  deleteRecipe: (id: number) => request('DELETE', `recipes/${id}`, z.null()),
 };
 
 /** Короткий текст для сообщения рядом с действием, которое не удалось. */

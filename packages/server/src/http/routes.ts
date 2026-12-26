@@ -4,6 +4,8 @@ import {
   lotPatchSchema,
   productCreateSchema,
   productPatchSchema,
+  recipeCreateSchema,
+  recipePatchSchema,
   settingsPatchSchema,
 } from '@doeshka/core';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -11,6 +13,7 @@ import { z } from 'zod';
 import { readSettings, type Orm } from '../db/index';
 import { ServiceError } from '../services/errors';
 import { closeLot, createLot, listLots, openLot, restoreLot, updateLot } from '../services/lots';
+import { createRecipe, deleteRecipe, getRecipe, listRecipes, updateRecipe } from '../services/recipes';
 import { updateSettings } from '../services/settings';
 import { createProduct, deleteProduct, listProducts, suggest, toProduct, updateProduct } from '../services/products';
 
@@ -49,4 +52,15 @@ export function registerRoutes(api: FastifyInstance, orm: Orm, now: () => Date):
   api.post('/lots/:id/open', (request) => openLot(orm, idOf(request), now()));
   api.post('/lots/:id/close', (request) => closeLot(orm, idOf(request), parse(lotCloseSchema, request.body), now()));
   api.post('/lots/:id/restore', (request) => restoreLot(orm, idOf(request), now()));
+
+  api.get('/recipes', () => listRecipes(orm, now()));
+  api.get('/recipes/:id', (request) => getRecipe(orm, idOf(request), now()));
+  api.post('/recipes', (request, reply) =>
+    reply.code(201).send(createRecipe(orm, parse(recipeCreateSchema, request.body), now())),
+  );
+  api.patch('/recipes/:id', (request) => updateRecipe(orm, idOf(request), parse(recipePatchSchema, request.body), now()));
+  api.delete('/recipes/:id', (request, reply) => {
+    deleteRecipe(orm, idOf(request));
+    return reply.code(204).send();
+  });
 }

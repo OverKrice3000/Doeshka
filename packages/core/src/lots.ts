@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { isoDateSchema } from './dates';
 import { EXPIRY_STATES } from './expiry';
-import { PLACES, productCreateSchema, productSchema, UNITS } from './products';
+import { PLACES, productRefSchema, productSchema, UNITS } from './products';
 
 export const LOT_STATUSES = ['active', 'eaten', 'discarded'] as const;
 export type LotStatus = (typeof LOT_STATUSES)[number];
@@ -23,10 +23,7 @@ export const lotCreateSchema = z
   .object({
     ...lotFields,
     note: lotFields.note.default(''),
-    product: z.union([
-      z.object({ id: z.number().int() }),
-      productCreateSchema.pick({ name: true, category: true }),
-    ]),
+    product: productRefSchema,
   })
   .refine((lot) => lot.expiresOn >= lot.purchasedOn, { message: EXPIRES_BEFORE_PURCHASE, path: ['expiresOn'] });
 export type LotCreate = z.input<typeof lotCreateSchema>;

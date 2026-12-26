@@ -5,11 +5,12 @@ import {
   type Product,
   type ProductCreate,
   type ProductPatch,
+  type ProductRef,
   type ProductSuggest,
 } from '@doeshka/core';
 import { and, count, eq, ne } from 'drizzle-orm';
 import type { Orm } from '../db/index';
-import { lots, products } from '../db/schema';
+import { lots, products, recipeIngredients, recipes } from '../db/schema';
 import { ServiceError } from './errors';
 
 type ProductRow = typeof products.$inferSelect;
@@ -50,6 +51,14 @@ export function createProduct(orm: Orm, input: ProductCreate): ProductRow {
     .get();
 }
 
+/** Продукт по ссылке. Нового нет в справочнике — создаёт его. */
+export const resolveProduct = (
+  orm: Orm,
+  ref: ProductRef,
+  defaults: Pick<ProductCreate, 'defaultUnit' | 'defaultPlace' | 'defaultShelfDays'>,
+): ProductRow =>
+  'id' in ref ? findProduct(orm, ref.id) : (findProductByName(orm, ref.name) ?? createProduct(orm, { ...ref, ...defaults }));
+
 export function updateProduct(orm: Orm, id: number, patch: ProductPatch): Product {
   return orm.transaction((tx) => {
     const current = findProduct(tx, id);
@@ -70,6 +79,13 @@ export function deleteProduct(orm: Orm, id: number): void {
     findProduct(tx, id);
     const used = tx.select({ count: count() }).from(lots).where(eq(lots.productId, id)).get();
     if (used?.count) throw new ServiceError('conflict', 'Продукт нельзя удалить: он есть в покупках, в том числе прошлых');
+    const recipe = tx
+      .select({ title: recipes.title })
+      .from(recipeIngredients)
+      .innerJoin(recipes, eq(recipeIngredients.recipeId, recipes.id))
+      .where(eq(recipeIngredients.productId, id))
+      .get();
+    if (recipe) throw new ServiceError('conflict', `Продукт нельзя удалить: он есть в рецепте «${recipe.title}»`);
     tx.delete(products).where(eq(products.id, id)).run();
   });
 }

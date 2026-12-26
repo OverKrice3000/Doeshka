@@ -14,7 +14,17 @@ export function plural(count: number, [one, few, many]: readonly [string, string
   return many;
 }
 
+/** 1.5 → «1,5». Округляет до тысячных, чтобы сумма 0,1 и 0,2 не превратилась в 0,30000000000000004. */
+export const formatNumber = (value: number): string => String(Math.round(value * 1000) / 1000).replace('.', ',');
+
 export const formatDays = (count: number): string => `${count} ${plural(count, ['день', 'дня', 'дней'])}`;
+
+/** 90 → «1 ч 30 мин» */
+export function formatMinutes(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return [hours > 0 && `${hours} ч`, (rest > 0 || hours === 0) && `${rest} мин`].filter(Boolean).join(' ');
+}
 
 const MONTHS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
 

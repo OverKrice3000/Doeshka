@@ -18,7 +18,7 @@ import type { z } from 'zod';
 import { readSettings, type Orm } from '../db/index';
 import { lots, notifications, products } from '../db/schema';
 import { ServiceError } from './errors';
-import { createProduct, findProduct, findProductByName, toProduct } from './products';
+import { resolveProduct, toProduct } from './products';
 
 interface Context {
   settings: Settings;
@@ -80,22 +80,15 @@ export function listLots(orm: Orm, now: Date): LotList {
 export function createLot(orm: Orm, { product: ref, ...fields }: z.output<typeof lotCreateSchema>, now: Date): Lot {
   return orm.transaction((tx) => {
     const shelfDays = diffDays(fields.purchasedOn, fields.expiresOn);
-    // Новый продукт запоминает место, единицу и срок первой покупки.
-    const product =
-      'id' in ref
-        ? findProduct(tx, ref.id)
-        : (findProductByName(tx, ref.name) ??
-          createProduct(tx, {
-            ...ref,
-            defaultUnit: fields.unit,
-            defaultPlace: fields.place,
-            defaultShelfDays: shelfDays,
-          }));
+    const product = resolveProduct(tx, ref, {});
+    // Первая покупка задаёт обычные место и единицу. Продукт мог появиться раньше неё — из рецепта или справочника.
+    const isFirst = product.useCount === 0;
     tx.update(products)
       .set({
         useCount: sql`${products.useCount} + 1`,
         lastUsedAt: now.toISOString(),
         defaultShelfDays: product.defaultShelfDays ?? shelfDays,
+        ...(isFirst && { defaultUnit: fields.unit, defaultPlace: fields.place }),
       })
       .where(eq(products.id, product.id))
       .run();

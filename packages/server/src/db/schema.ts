@@ -1,4 +1,4 @@
-import { CATEGORIES, LOT_STATUSES, PLACES, UNITS, type NotificationKind } from '@doeshka/core';
+import { CATEGORIES, LOT_STATUSES, PLACES, RECIPE_UNITS, UNITS, type NotificationKind } from '@doeshka/core';
 import { sql } from 'drizzle-orm';
 import { check, index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
@@ -92,5 +92,36 @@ export const digests = sqliteTable(
     uniqueIndex('digests_user_daily_unique')
       .on(table.userId, table.date)
       .where(sql`${table.isDaily} = 1`),
+  ],
+);
+
+export const recipes = sqliteTable('recipes', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  title: text('title').notNull(),
+  instructions: text('instructions').notNull().default(''),
+  servings: integer('servings'),
+  cookMinutes: integer('cook_minutes'),
+  sourceUrl: text('source_url'),
+});
+
+export const recipeIngredients = sqliteTable(
+  'recipe_ingredients',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    recipeId: integer('recipe_id')
+      .notNull()
+      .references(() => recipes.id, { onDelete: 'cascade' }),
+    productId: integer('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'restrict' }),
+    /** Пусто — «по вкусу». */
+    quantity: real('quantity'),
+    unit: text('unit', { enum: RECIPE_UNITS }).notNull(),
+    isOptional: integer('is_optional', { mode: 'boolean' }).notNull().default(false),
+    position: integer('position').notNull(),
+  },
+  (table) => [
+    uniqueIndex('recipe_ingredients_recipe_product_unique').on(table.recipeId, table.productId),
+    index('recipe_ingredients_product_id_idx').on(table.productId),
   ],
 );

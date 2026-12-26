@@ -9,7 +9,6 @@ import {
   formatDays,
   isoDateSchema,
   lotCreateSchema,
-  normalizeName,
   OPENED_BEFORE_PURCHASE,
   PLACE_LABELS,
   PLACES,
@@ -21,16 +20,14 @@ import {
   type Lot,
   type LotCreate,
   type Product,
-  type ProductSuggest,
   type Settings,
 } from '@doeshka/core';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { api, errorText } from '../api';
 import { useBackButton } from '../telegram';
 import type { Notify } from '../types';
 import { Choice, Field, numberText, parseNumber, Select } from '../ui/Field';
-
-const SUGGEST_DELAY_MS = 150;
+import { ProductInput } from '../ui/ProductInput';
 
 const EXPIRY_PRESETS: { label: string; apply: (from: IsoDate) => IsoDate }[] = [
   { label: '+3 дня', apply: (from) => addDays(from, 3) },
@@ -166,7 +163,7 @@ function LotFields({ lot, settings, notify, onClose, onAddAnother }: LotFormProp
 
       {!lot && (
         <div className="card">
-          <ProductInput name={name} product={product} error={errors.product} onName={setName} onPick={pick} onUnpick={unpick} />
+          <ProductInput autoFocus name={name} product={product} error={errors.product} onName={setName} onPick={pick} onUnpick={unpick} />
           {!product && name.trim() !== '' && (
             <Field label="Категория нового продукта">
               {(field) => <Select {...field} options={CATEGORIES} labels={CATEGORY_LABELS} value={category} onChange={setCategory} />}
@@ -276,111 +273,4 @@ function validate(values: LotCreate, name: string, hasProduct: boolean, openedOn
   if (!errors.expiresOn && !errors.purchasedOn && values.expiresOn < values.purchasedOn) errors.expiresOn = EXPIRES_BEFORE_PURCHASE;
   if (openedOn && openedOn < values.purchasedOn) errors.openedOn = OPENED_BEFORE_PURCHASE;
   return errors;
-}
-
-interface ProductInputProps {
-  name: string;
-  product: Product | null;
-  error: string | undefined;
-  onName: (name: string) => void;
-  onPick: (product: Product) => void;
-  onUnpick: () => void;
-}
-
-function ProductInput({ name, product, error, onName, onPick, onUnpick }: ProductInputProps) {
-  const input = useRef<HTMLInputElement>(null);
-  const [isOpen, setOpen] = useState(false);
-  const [suggest, setSuggest] = useState<ProductSuggest | null>(null);
-
-  useEffect(() => {
-    input.current?.focus();
-  }, []);
-
-  useEffect(() => {
-    if (!isOpen || product) return;
-    let current = true;
-    const timer = setTimeout(() => {
-      // Без подсказок можно обойтись: название всё равно сохранится.
-      api.suggest(name).then(
-        (result) => current && setSuggest(result),
-        () => current && setSuggest(null),
-      );
-    }, SUGGEST_DELAY_MS);
-    return () => {
-      current = false;
-      clearTimeout(timer);
-    };
-  }, [name, isOpen, product]);
-
-  const pick = (next: Product) => {
-    onPick(next);
-    setOpen(false);
-    input.current?.blur();
-  };
-
-  // Полное совпадение выбирается само, даже если не нажать на подсказку.
-  const finish = () => {
-    setOpen(false);
-    if (product) return;
-    if (!name.trim()) return;
-    // Подсказки могли не успеть загрузиться, поэтому спрашиваем ещё раз.
-    api.suggest(name).then(
-      ({ items }) => {
-        const exact = items.find((item) => normalizeName(item.name) === normalizeName(name));
-        if (exact && input.current?.value === name) onPick(exact);
-      },
-      () => undefined,
-    );
-  };
-
-  const showList = isOpen && !product && suggest !== null && (suggest.items.length > 0 || suggest.canCreate);
-  return (
-    <div className="suggest">
-      <Field label="Продукт" error={error} hint={product ? CATEGORY_LABELS[product.category] : undefined}>
-        {(field) => (
-          <input
-            {...field}
-            ref={input}
-            type="text"
-            autoComplete="off"
-            enterKeyHint="done"
-            placeholder="Например, молоко"
-            value={name}
-            onFocus={() => setOpen(true)}
-            onBlur={finish}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                event.preventDefault();
-                event.currentTarget.blur();
-              }
-            }}
-            onChange={(event) => {
-              onName(event.target.value);
-              setOpen(true);
-              if (product) onUnpick();
-            }}
-          />
-        )}
-      </Field>
-      {showList && (
-        // preventDefault не даёт полю потерять фокус раньше, чем сработает нажатие.
-        <ul className="suggest-list" onPointerDown={(event) => event.preventDefault()} onMouseDown={(event) => event.preventDefault()}>
-          {suggest.items.map((item) => (
-            <li key={item.id}>
-              <button type="button" tabIndex={-1} onClick={() => pick(item)}>
-                {item.name}
-              </button>
-            </li>
-          ))}
-          {suggest.canCreate && name.trim() !== '' && (
-            <li>
-              <button type="button" tabIndex={-1} className="create" onClick={() => input.current?.blur()}>
-                Создать «{name.trim()}»
-              </button>
-            </li>
-          )}
-        </ul>
-      )}
-    </div>
-  );
 }

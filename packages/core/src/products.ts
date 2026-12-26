@@ -55,6 +55,13 @@ export const productCreateSchema = z.object({
 });
 export type ProductCreate = z.input<typeof productCreateSchema>;
 
+/** Ссылка на продукт справочника или новый продукт, который создаётся вместе с покупкой или рецептом. */
+export const productRefSchema = z.union([
+  z.object({ id: z.number().int() }),
+  productCreateSchema.pick({ name: true, category: true }),
+]);
+export type ProductRef = z.output<typeof productRefSchema>;
+
 export const productPatchSchema = z.object(productFields).partial();
 export type ProductPatch = z.infer<typeof productPatchSchema>;
 
